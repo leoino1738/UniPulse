@@ -1,0 +1,43 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from config import settings
+from models.base import create_db_and_tables
+from routers import auth, courses, content, study, feedback
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Startup and shutdown events."""
+    create_db_and_tables()
+    yield
+
+
+app = FastAPI(
+    title="UniPulse",
+    description="AI-powered university study assistant",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Routers
+app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(courses.router, prefix="/api/courses", tags=["courses"])
+app.include_router(content.router, prefix="/api/content", tags=["content"])
+app.include_router(study.router, prefix="/api/study", tags=["study"])
+app.include_router(feedback.router, prefix="/api/feedback", tags=["feedback"])
+
+
+@app.get("/health", tags=["health"])
+async def health_check():
+    return {"status": "ok", "version": app.version}
