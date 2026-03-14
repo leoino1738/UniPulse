@@ -1,0 +1,65 @@
+# ── Python ──────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+
+# ── Testing & Coverage ───────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+*.cover
+
+# ── Linting ──────────────────────────────────────────
+.ruff_cache/
+.mypy_cache/
+
+# ── Environment & Secrets ────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Node / React Frontend ────────────────────────────
+frontend/node_modules/
+frontend/.next/
+frontend/dist/
+frontend/build/
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+*.tsbuildinfo
+
+# ── Docker ───────────────────────────────────────────
+.docker/
+
+# ── Database ─────────────────────────────────────────
+*.sqlite
+*.db
+
+# ── Logs ─────────────────────────────────────────────
+*.log
+logs/
+
+# ── OS ───────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Editors ──────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Alembic ──────────────────────────────────────────
+# Keep migrations/ tracked — only ignore auto-generated temp files
+migrations/versions/__pycache__/
