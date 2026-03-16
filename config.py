@@ -1,4 +1,4 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -7,10 +7,12 @@ class Settings(BaseSettings):
     DEBUG: bool = True
 
     # Database
-    DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/unipulse"
+    DATABASE_URL: str
 
     # Redis
     REDIS_URL: str = "redis://localhost:6379"
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
     # Auth
     JWT_SECRET_KEY: str = "change-me-in-production"
@@ -33,9 +35,9 @@ class Settings(BaseSettings):
     # CORS
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]
 
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
+    #class Config:
+    #    env_file = ".env"
+    #    env_file_encoding = "utf-8"
 
 
 settings = Settings()
