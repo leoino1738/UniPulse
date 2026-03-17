@@ -1,3 +1,9 @@
+# ── TVISHA'S INTEGRATION POINT ────────────────────────────────────────────────
+# This file owns all Pydantic Settings for the app.
+# CLAUDE.md specifies app/core/config.py — Tvisha to decide whether to add the
+# core/ layer and update imports across the codebase (all use `from config import settings`).
+# Do NOT rename the `settings` singleton — it's imported everywhere.
+# ──────────────────────────────────────────────────────────────────────────────
 from pydantic_settings import BaseSettings
 
 
