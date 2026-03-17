@@ -62,4 +62,4 @@ Thumbs.db
 
 # ── Alembic ──────────────────────────────────────────
 # Keep migrations/ tracked — only ignore auto-generated temp files
-migrations/versions/__pycache__/
+backend/app/migrations/versions/__pycache__/
