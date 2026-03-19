@@ -1,4 +1,4 @@
-import pytest
+
 from sqlmodel import Session
 
 from schemas.course_schemas import CourseCreateRequest
