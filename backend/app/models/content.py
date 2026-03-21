@@ -49,4 +49,4 @@ class Summary(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     material_id: int = Field(foreign_key="course_materials.id", unique=True)
     content: str
-    key_concepts: Optional[str] = None   # JSON list
+    key_concepts: Optional[str] = None  # JSON list

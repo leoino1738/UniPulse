@@ -43,13 +43,17 @@ def process_material(material_id: int) -> None:
 def _extract_text(material: CourseMaterial) -> str:
     """Route to the correct extractor based on material type."""
     from models.content import MaterialType
+
     if material.type == MaterialType.PDF:
         from services.content_pipeline.pdf_parser import extract_pdf
+
         return extract_pdf(material.file_url)
     elif material.type == MaterialType.SLIDES:
         from services.content_pipeline.slide_parser import extract_slides
+
         return extract_slides(material.file_url)
     elif material.type == MaterialType.LECTURE_RECORDING:
         from services.content_pipeline.audio_transcriber import transcribe
+
         return transcribe(material.file_url)
     return ""

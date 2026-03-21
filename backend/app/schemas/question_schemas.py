@@ -15,7 +15,7 @@ class GeneratedQuestionResponse(BaseModel):
     question_text: str
     question_type: str
     difficulty: str
-    options: list[str] | None       # MC only
+    options: list[str] | None  # MC only
     source_material_title: str
 
 
