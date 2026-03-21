@@ -44,6 +44,9 @@ jobs:
 
       - name: Run tests with coverage
         working-directory: backend
+        env:
+          DATABASE_URL: "sqlite://"
+          REDIS_URL: "redis://localhost:6379"
         run: |
           cd app && python -m pytest ../tests --cov=. --cov-report=term-missing --cov-fail-under=75
 
