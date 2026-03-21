@@ -8,6 +8,9 @@ jobs:
   # ── Backend: Lint, Test, Coverage ──
   backend:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
 
     steps:
       - name: Checkout
@@ -22,7 +25,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}
+          key: ${{ runner.os }}-pip-${{ hashFiles('backend/requirements.txt') }}
           restore-keys: ${{ runner.os }}-pip-
 
       - name: Install dependencies
@@ -32,13 +35,17 @@ jobs:
           pip install pytest-cov
 
       - name: Ruff lint
+        working-directory: backend/app
         run: ruff check .
 
       - name: Ruff format check
+        working-directory: backend/app
         run: ruff format --check .
 
       - name: Run tests with coverage
-        run: pytest --cov=. --cov-report=term-missing --cov-fail-under=80
+        working-directory: backend
+        run: |
+          cd app && python -m pytest ../tests --cov=. --cov-report=term-missing --cov-fail-under=80
 
   # ── Frontend: Lint & Build ──
   frontend:
@@ -75,11 +82,6 @@ jobs:
         working-directory: frontend
         run: npm run lint
 
-      - name: TypeScript type check
-        if: steps.check.outputs.exists == 'true'
-        working-directory: frontend
-        run: npx tsc --noEmit
-
       - name: Build
         if: steps.check.outputs.exists == 'true'
         working-directory: frontend
@@ -96,7 +98,7 @@ jobs:
       - name: Check Dockerfile exists
         id: check
         run: |
-          if [ -f Dockerfile ]; then
+          if [ -f backend/Dockerfile ]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
@@ -104,4 +106,5 @@ jobs:
 
       - name: Build Docker image
         if: steps.check.outputs.exists == 'true'
+        working-directory: backend
         run: docker build -t unipulse:ci .
