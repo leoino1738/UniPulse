@@ -8,9 +8,18 @@ class FeedbackService:
     def __init__(self, db: Session):
         self.db = db
 
-    async def submit(self, course_id: int, title: str, file: UploadFile | None, text_content: str | None, user_id: int) -> AssignmentSubmission:
+    async def submit(
+        self,
+        course_id: int,
+        title: str,
+        file: UploadFile | None,
+        text_content: str | None,
+        user_id: int,
+    ) -> AssignmentSubmission:
         if not file and not text_content:
-            raise HTTPException(status_code=400, detail="Provide either a file or text content")
+            raise HTTPException(
+                status_code=400, detail="Provide either a file or text content"
+            )
         submission = AssignmentSubmission(
             user_id=user_id,
             course_id=course_id,
@@ -28,12 +37,18 @@ class FeedbackService:
         submission = self.db.get(AssignmentSubmission, submission_id)
         if not submission or submission.user_id != user_id:
             raise HTTPException(status_code=404, detail="Submission not found")
-        feedback = self.db.exec(select(AssignmentFeedback).where(AssignmentFeedback.submission_id == submission_id)).first()
+        feedback = self.db.exec(
+            select(AssignmentFeedback).where(
+                AssignmentFeedback.submission_id == submission_id
+            )
+        ).first()
         if not feedback:
             raise HTTPException(status_code=404, detail="Feedback not yet generated")
         return feedback
 
-    def list_by_course(self, course_id: int, user_id: int) -> list[AssignmentSubmission]:
+    def list_by_course(
+        self, course_id: int, user_id: int
+    ) -> list[AssignmentSubmission]:
         return self.db.exec(
             select(AssignmentSubmission).where(
                 AssignmentSubmission.course_id == course_id,

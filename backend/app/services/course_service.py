@@ -25,7 +25,9 @@ class CourseService:
             raise HTTPException(status_code=404, detail="Course not found")
         return course
 
-    def create_unit(self, course_id: int, request: CourseUnitCreateRequest, user_id: int) -> CourseUnit:
+    def create_unit(
+        self, course_id: int, request: CourseUnitCreateRequest, user_id: int
+    ) -> CourseUnit:
         self.get_course(course_id, user_id)  # ownership check
         unit = CourseUnit(**request.model_dump(), course_id=course_id)
         self.db.add(unit)

@@ -15,7 +15,12 @@ class StorageService:
         )
         self.bucket = settings.SPACES_BUCKET
 
-    def upload(self, file_bytes: bytes, key: str, content_type: str = "application/octet-stream") -> str:
+    def upload(
+        self,
+        file_bytes: bytes,
+        key: str,
+        content_type: str = "application/octet-stream",
+    ) -> str:
         self.client.put_object(
             Bucket=self.bucket,
             Key=key,

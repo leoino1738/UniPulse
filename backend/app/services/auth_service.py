@@ -25,7 +25,9 @@ class AuthService:
             raise HTTPException(status_code=400, detail="Email already registered")
         user = User(
             email=request.email,
-            password_hash=bcrypt.hashpw(request.password.encode(), bcrypt.gensalt()).decode(),
+            password_hash=bcrypt.hashpw(
+                request.password.encode(), bcrypt.gensalt()
+            ).decode(),
             name=request.name,
             university=request.university,
         )
@@ -36,7 +38,9 @@ class AuthService:
 
     def login(self, request: LoginRequest) -> TokenResponse | None:
         user = self.db.exec(select(User).where(User.email == request.email)).first()
-        if not user or not bcrypt.checkpw(request.password.encode(), user.password_hash.encode()):
+        if not user or not bcrypt.checkpw(
+            request.password.encode(), user.password_hash.encode()
+        ):
             return None
         return TokenResponse(access_token=self._create_access_token(user.id))
 
@@ -47,12 +51,20 @@ class AuthService:
         return TokenResponse(access_token=self._create_access_token(payload["sub"]))
 
     def _create_access_token(self, user_id: int) -> str:
-        expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-        return jwt.encode({"sub": str(user_id), "exp": expire}, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+        expire = datetime.now(timezone.utc) + timedelta(
+            minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
+        )
+        return jwt.encode(
+            {"sub": str(user_id), "exp": expire},
+            settings.JWT_SECRET_KEY,
+            algorithm=settings.JWT_ALGORITHM,
+        )
 
     def _decode_token(self, token: str) -> dict | None:
         try:
-            return jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+            return jwt.decode(
+                token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
+            )
         except jwt.PyJWTError:
             return None
 
@@ -62,11 +74,19 @@ def get_current_user(
     db: Annotated[Session, Depends(get_session)],
 ) -> User:
     try:
-        payload = jwt.decode(credentials.credentials, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        payload = jwt.decode(
+            credentials.credentials,
+            settings.JWT_SECRET_KEY,
+            algorithms=[settings.JWT_ALGORITHM],
+        )
         user_id = int(payload["sub"])
     except (jwt.PyJWTError, KeyError):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
+        )
     user = db.get(User, user_id)
     if not user or not user.is_active:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found"
+        )
     return user

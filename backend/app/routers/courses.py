@@ -5,7 +5,12 @@ from sqlmodel import Session
 
 from models.base import get_session
 from models.user import User
-from schemas.course_schemas import CourseCreateRequest, CourseResponse, CourseUnitCreateRequest, CourseUnitResponse
+from schemas.course_schemas import (
+    CourseCreateRequest,
+    CourseResponse,
+    CourseUnitCreateRequest,
+    CourseUnitResponse,
+)
 from services.auth_service import get_current_user
 from services.course_service import CourseService
 

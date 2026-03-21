@@ -26,7 +26,7 @@ class GeneratedQuestion(SQLModel, table=True):
     question_type: QuestionType
     correct_answer: str
     explanation: Optional[str] = None
-    options: Optional[str] = None       # JSON list (MC only)
+    options: Optional[str] = None  # JSON list (MC only)
     difficulty: Difficulty = Field(default=Difficulty.MEDIUM)
 
 
