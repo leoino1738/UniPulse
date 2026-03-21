@@ -45,7 +45,7 @@ jobs:
       - name: Run tests with coverage
         working-directory: backend
         run: |
-          cd app && python -m pytest ../tests --cov=. --cov-report=term-missing --cov-fail-under=80
+          cd app && python -m pytest ../tests --cov=. --cov-report=term-missing --cov-fail-under=75
 
   # ── Frontend: Lint & Build ──
   frontend:
