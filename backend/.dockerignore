@@ -1,0 +1,14 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+
+# Virtual environments — keep your venv at backend/.venv/, NOT inside backend/app/
+.venv/
+venv/
+env/
+
+# Migrations versions cache
+app/migrations/versions/__pycache__/
