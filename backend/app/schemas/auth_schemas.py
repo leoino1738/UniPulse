@@ -13,10 +13,11 @@ class LoginRequest(BaseModel):
     password: str
 
 
-class TokenResponse(BaseModel):
+class TokenPair(BaseModel):
+    """Internal model — never sent to client directly."""
+
     access_token: str
     refresh_token: str
-    token_type: str = "bearer"
 
 
 class UserResponse(BaseModel):
@@ -25,3 +26,10 @@ class UserResponse(BaseModel):
     name: str
     university: str | None
     role: str
+
+
+class AuthResponse(BaseModel):
+    """Returned to client after login/register. Tokens are in httpOnly cookies."""
+
+    message: str
+    user: UserResponse
