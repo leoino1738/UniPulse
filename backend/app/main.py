@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import settings
+from middleware.auth_middleware import AutoRefreshMiddleware
 from models.base import create_db_and_tables
 from routers import auth, courses, content, study, feedback
 
@@ -29,6 +30,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Auto-refresh: if access token expired but refresh token valid, issue new access token
+app.add_middleware(AutoRefreshMiddleware)
 
 # Routers
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
