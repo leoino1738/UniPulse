@@ -6,8 +6,10 @@ from sqlmodel import Session
 from models.base import get_session
 from models.user import User
 from schemas.question_schemas import (
-    AttemptRequest, AttemptResponse,
-    QuestionGenerationRequest, QuestionGenerationResponse,
+    AttemptRequest,
+    AttemptResponse,
+    QuestionGenerationRequest,
+    QuestionGenerationResponse,
 )
 from services.auth_service import get_current_user
 from services.question_service import QuestionService

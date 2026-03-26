@@ -1,8 +1,8 @@
 from enum import Enum
-from typing import Optional
+from typing import Optional, List
 
-from sqlmodel import Field, SQLModel
-
+from sqlmodel import Field, SQLModel, Relationship
+from .enrollment import Enrollment
 
 class UserRole(str, Enum):
     STUDENT = "student"
@@ -19,3 +19,9 @@ class User(SQLModel, table=True):
     university: Optional[str] = None
     role: UserRole = Field(default=UserRole.STUDENT)
     is_active: bool = Field(default=True)
+
+    owned_courses: List["Course"] = Relationship(back_populates="owner")
+    enrolled_courses: List["Course"] = Relationship(
+        back_populates="students",
+        link_model=Enrollment
+    )

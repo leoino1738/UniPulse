@@ -1,7 +1,7 @@
-from typing import Optional
+from typing import Optional, List
 
-from sqlmodel import Field, SQLModel
-
+from sqlmodel import Field, SQLModel, Relationship
+from .enrollment import Enrollment
 
 class Course(SQLModel, table=True):
     __tablename__ = "courses"
@@ -13,6 +13,13 @@ class Course(SQLModel, table=True):
     semester: str
     owner_id: int = Field(foreign_key="users.id", index=True)
 
+    owner: Optional["User"] = Relationship(back_populates="owned_courses")
+    units: List["CourseUnit"] = Relationship(back_populates="course")
+    students: List["User"] = Relationship(
+        back_populates="enrolled_courses",
+        link_model=Enrollment
+    )
+
 
 class CourseUnit(SQLModel, table=True):
     __tablename__ = "course_units"
@@ -22,3 +29,5 @@ class CourseUnit(SQLModel, table=True):
     name: str
     order: int
     description: Optional[str] = None
+
+    course: Optional["Course"] = Relationship(back_populates="units")

@@ -1,5 +1,5 @@
 from sqlmodel import SQLModel, Session, create_engine
-
+from .enrollment import Enrollment
 from config import settings
 
 engine = create_engine(
