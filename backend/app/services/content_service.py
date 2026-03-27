@@ -1,4 +1,4 @@
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException
 from sqlmodel import Session
 
 from models.content import CourseMaterial, MaterialType, ProcessingStatus, Summary
@@ -9,32 +9,38 @@ class ContentService:
     def __init__(self, db: Session):
         self.db = db
 
-    async def upload(
-        self,
-        file: UploadFile,
-        course_id: int,
-        unit_id: int | None,
-        title: str,
-        material_type: MaterialType,
-        user_id: int,
-    ) -> CourseMaterial:
-        # TODO: upload file bytes to DigitalOcean Spaces via storage_service
-        file_url = f"pending/{file.filename}"
+async def upload(
+    self,
+    file_bytes: bytes,
+    filename: str,
+    content_type: str,
+    course_id: int,
+    unit_id: int | None,
+    title: str,
+    material_type: MaterialType,
+    file_size_bytes: int,
+    user_id: int,
+) -> CourseMaterial:
+    # TODO: replace with real Spaces upload once DigitalOcean is set up
+    # from services.storage_service import StorageService
+    # storage = StorageService()
+    # file_url = storage.upload_file(file_bytes, key=f"materials/{course_id}/{filename}", content_type=content_type)
+    file_url = f"pending/{filename}"
 
-        material = CourseMaterial(
-            course_id=course_id,
-            unit_id=unit_id,
-            title=title,
-            type=material_type,
-            file_url=file_url,
-            processing_status=ProcessingStatus.PENDING,
-        )
-        self.db.add(material)
-        self.db.commit()
-        self.db.refresh(material)
-
-        enqueue_processing(material.id)
-        return material
+    material = CourseMaterial(
+        course_id=course_id,
+        unit_id=unit_id,
+        title=title,
+        type=material_type,
+        file_url=file_url,
+        file_size_bytes=file_size_bytes,
+        processing_status=ProcessingStatus.PENDING,
+    )
+    self.db.add(material)
+    self.db.commit()
+    self.db.refresh(material)
+    enqueue_processing(material.id)
+    return material
 
     def get_status(self, material_id: int) -> CourseMaterial:
         material = self.db.get(CourseMaterial, material_id)
