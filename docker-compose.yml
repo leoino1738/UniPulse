@@ -72,5 +72,16 @@ services:
     volumes:
       - ./backend/app:/app
 
+  # React/Vite frontend — nginx serves the production build and proxies /api to FastAPI
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3000:80"
+
 volumes:
   postgres_data:
