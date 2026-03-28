@@ -21,11 +21,9 @@ async def upload(
     file_size_bytes: int,
     user_id: int,
 ) -> CourseMaterial:
-    # TODO: replace with real Spaces upload once DigitalOcean is set up
-    # from services.storage_service import StorageService
-    # storage = StorageService()
-    # file_url = storage.upload_file(file_bytes, key=f"materials/{course_id}/{filename}", content_type=content_type)
-    file_url = f"pending/{filename}"
+     from services.storage_service import StorageService
+     storage = StorageService()
+     file_url = storage.upload_file(file_bytes, key=f"materials/{course_id}/{filename}", content_type=content_type)
 
     material = CourseMaterial(
         course_id=course_id,
