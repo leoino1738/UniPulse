@@ -23,7 +23,7 @@ async def upload(
 ) -> CourseMaterial:
      from services.storage_service import StorageService
      storage = StorageService()
-     file_url = storage.upload_file(file_bytes, key=f"materials/{course_id}/{filename}", content_type=content_type)
+     file_url = self.storage.upload_file(file_bytes, key=f"materials/{course_id}/{filename}", content_type=content_type)
 
     material = CourseMaterial(
         course_id=course_id,
