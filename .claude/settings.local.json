@@ -3,7 +3,14 @@
     "allow": [
       "Bash(docker --version)",
       "Bash(docker info:*)",
-      "Bash(docker compose:*)"
+      "Bash(docker compose:*)",
+      "Bash(powershell -Command \"Get-ChildItem ''c:\\\\Users\\\\Alit Arbawa\\\\UniPulse\\\\data\\\\UIscreenshots\\\\Home'' | Select-Object -ExpandProperty FullName\")",
+      "Bash(powershell -Command \":*)",
+      "Bash(npm run:*)",
+      "Bash(npx tsc:*)",
+      "Bash(node_modules/.bin/tsc --noEmit)",
+      "Bash(npm install:*)",
+      "Bash(node_modules/.bin/vite build:*)"
     ]
   }
 }

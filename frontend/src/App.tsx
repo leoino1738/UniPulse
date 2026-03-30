@@ -3,6 +3,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import AuthPage from './pages/auth-page';
 import DashboardPage from './pages/dashboard-page';
+import LandingPage from './pages/landing-page';
 
 export default function App() {
   return (
@@ -10,8 +11,8 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          {/* Redirect root to dashboard (ProtectedRoute will redirect to /auth if not logged in) */}
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          {/* Public landing page */}
+          <Route path="/" element={<LandingPage />} />
 
           {/* Public — auth page handles login and register in a single toggling form */}
           <Route path="/auth" element={<AuthPage />} />
