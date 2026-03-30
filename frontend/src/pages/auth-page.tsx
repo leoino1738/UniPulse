@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Navigate } from 'react-router-dom';
+import { useNavigate, Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 type Mode = 'login' | 'register';
@@ -57,14 +57,14 @@ export default function AuthPage() {
       <div className="w-full max-w-md bg-gray-900 rounded-2xl p-8">
 
         {/* Logo */}
-        <div className="flex items-center gap-2 mb-6">
+        <Link to="/" className="flex items-center gap-2 mb-6">
           <div className="w-9 h-9 rounded-full bg-purple-600 flex items-center justify-center flex-shrink-0">
             <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
               <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
             </svg>
           </div>
           <span className="text-white font-bold text-lg">UniPulse</span>
-        </div>
+        </Link>
 
         {/* Heading */}
         <h1 className="text-3xl font-bold text-white mb-6">
