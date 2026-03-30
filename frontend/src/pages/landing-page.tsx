@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 
 // ─── Viewport hook ────────────────────────────────────────────────────────────
 
-function useInView(threshold = 0.12) {
+function useInView(threshold = 0.08) {
   const ref = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
   useEffect(() => {
@@ -42,9 +42,6 @@ function IconCheck({ className = 'w-4 h-4' }: { className?: string }) {
 function IconXMark({ className = 'w-4 h-4' }: { className?: string }) {
   return <svg className={className} viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" /></svg>;
 }
-function IconStar({ className = 'w-4 h-4' }: { className?: string }) {
-  return <svg className={className} viewBox="0 0 20 20" fill="currentColor"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" /></svg>;
-}
 function IconUpload({ className = 'w-5 h-5' }: { className?: string }) {
   return <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>;
 }
@@ -64,6 +61,59 @@ function IconPlay({ className = 'w-8 h-8' }: { className?: string }) {
   return <svg className={className} viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>;
 }
 
+// ─── Typewriter ───────────────────────────────────────────────────────────────
+
+const TYPEWRITER_WORDS = [
+  'Upload Your Notes.',
+  'Upload Your Recordings.',
+  'Upload Your Slides.',
+  'Upload Your Readings.',
+];
+
+function Typewriter({ words, speed = 80, delayBetweenWords = 2000 }: { words: string[]; speed?: number; delayBetweenWords?: number }) {
+  const [displayText, setDisplayText]   = useState('');
+  const [isDeleting,  setIsDeleting]    = useState(false);
+  const [wordIndex,   setWordIndex]     = useState(0);
+  const [charIndex,   setCharIndex]     = useState(0);
+  const [showCursor,  setShowCursor]    = useState(true);
+
+  const currentWord = words[wordIndex];
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      if (!isDeleting) {
+        if (charIndex < currentWord.length) {
+          setDisplayText(currentWord.substring(0, charIndex + 1));
+          setCharIndex(charIndex + 1);
+        } else {
+          setTimeout(() => setIsDeleting(true), delayBetweenWords);
+        }
+      } else {
+        if (charIndex > 0) {
+          setDisplayText(currentWord.substring(0, charIndex - 1));
+          setCharIndex(charIndex - 1);
+        } else {
+          setIsDeleting(false);
+          setWordIndex(prev => (prev + 1) % words.length);
+        }
+      }
+    }, isDeleting ? speed / 2 : speed);
+    return () => clearTimeout(timeout);
+  }, [charIndex, currentWord, isDeleting, speed, delayBetweenWords, words]);
+
+  useEffect(() => {
+    const id = setInterval(() => setShowCursor(prev => !prev), 500);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <span>
+      {displayText}
+      <span className="ml-0.5 transition-opacity duration-75" style={{ opacity: showCursor ? 1 : 0 }}>|</span>
+    </span>
+  );
+}
+
 // ─── Shared styles ────────────────────────────────────────────────────────────
 
 const btnPrimary =
@@ -78,65 +128,177 @@ const cardBase =
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
 const FEATURES = [
-  { icon: <IconDocument className="w-6 h-6" />, color: 'text-purple-600 bg-purple-50', title: 'AI Assignment Marker',  desc: 'Upload or type your written response and get detailed AI feedback on argument structure, evidence use, and academic writing. Like having a tutor read every draft.' },
-  { icon: <IconQuiz     className="w-6 h-6" />, color: 'text-orange-500 bg-orange-50', title: 'Live Quiz Mode',         desc: 'Challenge classmates to real-time quiz sessions on any topic. Live leaderboard, instant results, and competitive fun that makes revision addictive.' },
-  { icon: <IconChat     className="w-6 h-6" />, color: 'text-green-600 bg-green-50',   title: '24/7 AI Tutor',          desc: 'Stuck at midnight before an exam? Ask the AI tutor anything about your course. It knows your subject material and gives contextual, accurate answers.' },
-  { icon: <IconChart    className="w-6 h-6" />, color: 'text-blue-600 bg-blue-50',     title: 'Smart Study Planner',    desc: 'UniPulse tracks your upcoming assignments and exams, analyses your weak areas, and tells you exactly which topics to study next to improve your grades.' },
+  { icon: <IconDocument className="w-6 h-6" />, color: 'text-blue-600 bg-blue-50', title: 'AI Assignment Marker',  desc: 'Upload or type your written response and get detailed AI feedback on argument structure, evidence use, and academic writing. Like having a tutor read every draft.' },
+  { icon: <IconQuiz     className="w-6 h-6" />, color: 'text-blue-600 bg-blue-50', title: 'Live Quiz Mode',         desc: 'Challenge classmates to real-time quiz sessions on any topic. Live leaderboard, instant results, and competitive fun that makes revision addictive.' },
+  { icon: <IconChat     className="w-6 h-6" />, color: 'text-blue-600 bg-blue-50', title: '24/7 AI Tutor',          desc: 'Stuck at midnight before an exam? Ask the AI tutor anything about your course. It knows your subject material and gives contextual, accurate answers.' },
+  { icon: <IconChart    className="w-6 h-6" />, color: 'text-blue-600 bg-blue-50', title: 'Smart Study Planner',    desc: 'UniPulse tracks your upcoming assignments and exams, analyses your weak areas, and tells you exactly which topics to study next to improve your grades.' },
 ];
 
 const FEATURE_LIST = [
-  { icon: <IconBolt    className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50',     title: 'Instant AI Feedback',      desc: 'Get examiner-quality feedback on written responses in seconds. See which marking criteria you hit and what to improve.' },
-  { icon: <IconUpload  className="w-5 h-5" />, color: 'text-purple-600 bg-purple-50', title: 'Upload Lecture Materials',  desc: 'Upload lecture slides, readings, notes, and recordings. UniPulse turns them into practice questions and study summaries.' },
-  { icon: <IconTarget  className="w-5 h-5" />, color: 'text-green-600 bg-green-50',   title: 'Track Your Progress',      desc: 'See your grades improve over time with detailed analytics and predicted performance across all your units.' },
-  { icon: <IconTrophy  className="w-5 h-5" />, color: 'text-orange-500 bg-orange-50', title: 'Compete and Motivate',     desc: 'Climb leaderboards, earn study streaks, and challenge friends. Studying is better with a bit of competition.' },
+  { icon: <IconBolt    className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', title: 'Instant AI Feedback',      desc: 'Get examiner-quality feedback on written responses in seconds. See which marking criteria you hit and what to improve.' },
+  { icon: <IconUpload  className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', title: 'Upload Lecture Materials',  desc: 'Upload lecture slides, readings, notes, and recordings. UniPulse turns them into practice questions and study summaries.' },
+  { icon: <IconTarget  className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', title: 'Track Your Progress',      desc: 'See your grades improve over time with detailed analytics and predicted performance across all your units.' },
+  { icon: <IconTrophy  className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', title: 'Compete and Motivate',     desc: 'Climb leaderboards, earn study streaks, and challenge friends. Studying is better with a bit of competition.' },
 ];
 
-const TESTIMONIALS = [
-  { quote: 'UniPulse completely changed how I prepare for exams. Instead of guessing what markers want, I get specific feedback on every written answer. My grades have gone up in every subject since I started using it.', name: 'Sarah', role: 'Bachelor of Commerce, Year 2' },
-  { quote: 'The AI tutor is like having a personal tutor available at 2am the night before an assignment is due. It knows my course content and gives me accurate, contextual help every time.', name: 'James', role: 'Bachelor of Engineering, Year 3' },
-  { quote: 'I uploaded all my lecture slides and the AI generated practice questions tailored to my unit content. It saved me hours when preparing for finals and my results showed it.', name: 'Maya', role: 'Bachelor of Science, Year 1' },
-];
 
 const SUBJECTS = ['Computer Science', 'Business', 'Law', 'Psychology', 'Engineering', 'Medicine', 'Education'];
 const DELAYS   = ['delay-1', 'delay-2', 'delay-3', 'delay-4'] as const;
 
 // ─── Navbar ───────────────────────────────────────────────────────────────────
 
+const PRODUCT_ITEMS = [
+  { icon: <IconDocument className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: 'AI Assignment Marker',  desc: 'AI feedback on written work'       },
+  { icon: <IconQuiz     className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: 'Live Quiz Mode',         desc: 'Real-time competitive quizzes'     },
+  { icon: <IconChat     className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: '24/7 AI Tutor',          desc: 'Ask anything, anytime'             },
+  { icon: <IconChart    className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: 'Smart Study Planner',    desc: 'Plan your study schedule'          },
+];
+
+const RESOURCES_ITEMS = [
+  { icon: <IconGraduate className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: 'About Us',           desc: 'Our story and mission'   },
+  { icon: <IconUsers    className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: 'Contact Us',         desc: 'Get in touch with us'    },
+  { icon: <IconCheck className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: 'Terms of Service', desc: 'Our terms and policies' },
+];
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      className={`w-4 h-4 ml-1 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+      fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+    </svg>
+  );
+}
+
+function DropdownItem({ icon, color, label, desc }: { icon: React.ReactNode; color: string; label: string; desc: string }) {
+  return (
+    <a
+      href="#"
+      className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-gray-50 transition-all duration-150 group"
+    >
+      <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${color} group-hover:scale-110 transition-transform duration-150`}>
+        {icon}
+      </div>
+      <div>
+        <p className="text-sm font-semibold text-gray-900 group-hover:text-blue-600 transition-colors duration-150">{label}</p>
+        <p className="text-xs text-gray-400 mt-0.5">{desc}</p>
+      </div>
+    </a>
+  );
+}
+
 function Navbar() {
-  const [open, setOpen] = useState(false);
+  const [mobileOpen,    setMobileOpen]    = useState(false);
+  const [productOpen,   setProductOpen]   = useState(false);
+  const [resourcesOpen, setResourcesOpen] = useState(false);
+
+  const productRef   = useRef<HTMLDivElement>(null);
+  const resourcesRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (productRef.current   && !productRef.current.contains(e.target as Node))   setProductOpen(false);
+      if (resourcesRef.current && !resourcesRef.current.contains(e.target as Node)) setResourcesOpen(false);
+    }
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, []);
+
+  const navLinkClass =
+    'flex items-center text-base text-gray-600 hover:text-gray-900 transition-colors duration-150 select-none cursor-pointer';
+
   return (
     <nav className="sticky top-0 z-50 bg-white border-b border-gray-100">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-purple-600 flex items-center justify-center">
-            <IconBolt className="w-4 h-4 text-white" />
+
+        {/* Logo */}
+        <Link to="/" className="flex items-center gap-2.5 flex-shrink-0">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-sm">
+            <IconBolt className="w-5 h-5 text-white" />
           </div>
-          <span className="font-bold text-gray-900 text-lg tracking-tight">UniPulse</span>
+          <span className="font-bold text-gray-900 text-xl tracking-tight">UniPulse</span>
+        </Link>
+
+        {/* Desktop nav */}
+        <div className="hidden md:flex items-center gap-1">
+
+          {/* Product dropdown */}
+          <div ref={productRef} className="relative">
+            <button
+              onClick={() => { setProductOpen(v => !v); setResourcesOpen(false); }}
+              className={`${navLinkClass} px-3 py-2 rounded-lg hover:bg-gray-50`}
+            >
+              Product <Chevron open={productOpen} />
+            </button>
+            {productOpen && (
+              <div className="dropdown-menu absolute left-0 top-full mt-2 w-72 bg-white rounded-2xl shadow-xl border border-gray-100 p-2">
+                {PRODUCT_ITEMS.map(item => <DropdownItem key={item.label} {...item} />)}
+              </div>
+            )}
+          </div>
+
+          {/* Resources dropdown */}
+          <div ref={resourcesRef} className="relative">
+            <button
+              onClick={() => { setResourcesOpen(v => !v); setProductOpen(false); }}
+              className={`${navLinkClass} px-3 py-2 rounded-lg hover:bg-gray-50`}
+            >
+              Resources <Chevron open={resourcesOpen} />
+            </button>
+            {resourcesOpen && (
+              <div className="dropdown-menu absolute left-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-xl border border-gray-100 p-2">
+                {RESOURCES_ITEMS.map(item => <DropdownItem key={item.label} {...item} />)}
+              </div>
+            )}
+          </div>
+
+          {/* Pricing */}
+          <a href="#" className={`${navLinkClass} px-3 py-2 rounded-lg hover:bg-gray-50`}>
+            Pricing
+          </a>
         </div>
 
-        <div className="hidden md:flex items-center gap-8">
-          {(['#features', '#audience', '#testimonials', '#contact'] as const).map((href, i) => (
-            <a key={href} href={href} className="text-base text-gray-600 hover:text-gray-900 transition-colors duration-150 relative after:absolute after:bottom-0 after:left-0 after:w-0 after:h-px after:bg-blue-600 after:transition-all after:duration-200 hover:after:w-full">
-              {(['Product', "Who It's For", 'Testimonials', 'Contact'] as const)[i]}
-            </a>
-          ))}
-        </div>
-
+        {/* Right side */}
         <div className="flex items-center gap-3">
-          <Link to="/auth" className="btn-pulse bg-blue-600 hover:bg-blue-700 active:scale-[0.97] text-white text-base font-medium px-4 py-2 rounded-lg transition-all duration-150 shadow-sm hover:shadow-md">Get Started</Link>
-          <button className="md:hidden p-1 text-gray-600 hover:text-gray-900 transition-colors" onClick={() => setOpen(v => !v)} aria-label="Toggle menu">
+          <Link to="/auth" className="btn-pulse bg-blue-600 hover:bg-blue-700 active:scale-[0.97] text-white text-base font-medium px-4 py-2 rounded-lg transition-all duration-150 shadow-sm hover:shadow-md">
+            Get Started
+          </Link>
+          {/* Mobile hamburger */}
+          <button
+            className="md:hidden p-1 text-gray-600 hover:text-gray-900 transition-colors"
+            onClick={() => setMobileOpen(v => !v)}
+            aria-label="Toggle menu"
+          >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              {open ? <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /> : <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />}
+              {mobileOpen
+                ? <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                : <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />}
             </svg>
           </button>
         </div>
       </div>
 
-      {open && (
-        <div className="md:hidden border-t border-gray-100 bg-white px-4 py-4 space-y-3">
-          {[['#features', 'Product'], ['#audience', "Who It's For"], ['#testimonials', 'Testimonials'], ['#contact', 'Contact']].map(([href, label]) => (
-            <a key={href} href={href} className="block text-base text-gray-700 hover:text-blue-600 transition-colors" onClick={() => setOpen(false)}>{label}</a>
+      {/* Mobile menu */}
+      {mobileOpen && (
+        <div className="md:hidden border-t border-gray-100 bg-white px-4 py-4 space-y-1">
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest px-2 pb-1">Product</p>
+          {PRODUCT_ITEMS.map(item => (
+            <a key={item.label} href="#" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 transition-colors group" onClick={() => setMobileOpen(false)}>
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${item.color}`}>{item.icon}</div>
+              <span className="text-sm text-gray-700 group-hover:text-blue-600 transition-colors">{item.label}</span>
+            </a>
           ))}
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest px-2 pt-3 pb-1">Resources</p>
+          {RESOURCES_ITEMS.map(item => (
+            <a key={item.label} href="#" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 transition-colors group" onClick={() => setMobileOpen(false)}>
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${item.color}`}>{item.icon}</div>
+              <span className="text-sm text-gray-700 group-hover:text-blue-600 transition-colors">{item.label}</span>
+            </a>
+          ))}
+          <div className="pt-3 border-t border-gray-100">
+            <a href="#" className="block px-2 py-2 text-sm text-gray-700 hover:text-blue-600 transition-colors" onClick={() => setMobileOpen(false)}>Pricing</a>
+          </div>
         </div>
       )}
     </nav>
@@ -146,8 +308,6 @@ function Navbar() {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function LandingPage() {
-  const [testimonialIdx, setTestimonialIdx] = useState(0);
-
   const heroRef         = useInView(0.05);
   const pillsRef        = useInView();
   const statsRef        = useInView();
@@ -155,7 +315,6 @@ export default function LandingPage() {
   const demoHeadRef     = useInView();
   const demoCardRef     = useInView();
   const featuresRef     = useInView();
-  const testimonialsRef = useInView();
   const watchRef        = useInView();
   const featureListRef  = useInView();
   const audienceRef     = useInView();
@@ -178,7 +337,7 @@ export default function LandingPage() {
             AI-Powered University Study
           </p>
           <h1 className={`reveal delay-1 ${v(heroRef)} text-5xl sm:text-6xl font-extrabold text-gray-900 leading-tight mb-4`}>
-            Upload Your Notes.<br />
+            <Typewriter words={TYPEWRITER_WORDS} /><br />
             <span className="text-blue-600">Get Instant AI Support.</span>
           </h1>
           <p className={`reveal delay-2 ${v(heroRef)} text-lg text-gray-500 max-w-xl mx-auto mb-8`}>
@@ -187,10 +346,6 @@ export default function LandingPage() {
           <div className={`reveal delay-3 ${v(heroRef)} flex flex-col sm:flex-row gap-3 justify-center mb-8`}>
             <Link to="/auth" className={btnPrimary}><IconBolt className="w-4 h-4" /> Start Studying, Free</Link>
             <a href="#demo" className={btnOutline}>Watch Demo</a>
-          </div>
-          <div className={`reveal delay-4 ${v(heroRef)} flex items-center justify-center gap-2`}>
-            <div className="flex">{[...Array(5)].map((_, i) => <IconStar key={i} className="w-4 h-4 text-yellow-400" />)}</div>
-            <span className="text-sm text-gray-500">Loved by 1,000+ university students</span>
           </div>
         </div>
       </section>
@@ -323,41 +478,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── Testimonials ─────────────────────────────────────────── */}
-      <section id="testimonials" className="py-16 px-4 sm:px-6">
-        <div ref={testimonialsRef.ref} className="max-w-5xl mx-auto">
-          <p className={`reveal ${v(testimonialsRef)} text-xs font-semibold tracking-widest text-blue-600 uppercase mb-2`}>Testimonials</p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
-            <div className={`reveal delay-1 ${v(testimonialsRef)}`}>
-              <h2 className="text-3xl font-extrabold text-gray-900 mb-3 leading-tight">What students say</h2>
-              <p className="text-sm text-gray-500">Real feedback from university students using UniPulse to improve their results.</p>
-            </div>
-            <div className={`reveal delay-2 ${v(testimonialsRef)} md:col-span-2`}>
-              <div className="bg-white rounded-2xl border border-gray-200 p-8 shadow-sm hover:shadow-md transition-shadow duration-200">
-                <p className="text-gray-700 leading-relaxed mb-6">"{TESTIMONIALS[testimonialIdx].quote}"</p>
-                <p className="text-blue-600 font-semibold text-sm">{TESTIMONIALS[testimonialIdx].name}</p>
-                <p className="text-gray-400 text-xs mt-0.5">{TESTIMONIALS[testimonialIdx].role}</p>
-              </div>
-              <div className="flex items-center justify-between mt-4">
-                <div className="flex gap-2">
-                  {TESTIMONIALS.map((_, i) => (
-                    <button key={i} onClick={() => setTestimonialIdx(i)} className={`w-2.5 h-2.5 rounded-full transition-all duration-200 ${i === testimonialIdx ? 'bg-blue-600 scale-110' : 'bg-gray-300 hover:bg-gray-400'}`} />
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  {[{ d: 'M15 19l-7-7 7-7', fn: () => setTestimonialIdx(i => (i - 1 + TESTIMONIALS.length) % TESTIMONIALS.length) },
-                    { d: 'M9 5l7 7-7 7',    fn: () => setTestimonialIdx(i => (i + 1) % TESTIMONIALS.length) }].map(({ d, fn }, k) => (
-                    <button key={k} onClick={fn} className="w-8 h-8 rounded-full border border-gray-300 flex items-center justify-center hover:border-blue-400 hover:bg-blue-50 active:scale-95 transition-all duration-150">
-                      <svg className="w-4 h-4 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d={d} /></svg>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* ── Watch section ─────────────────────────────────────────── */}
       <section className="py-16 px-4 sm:px-6">
         <div ref={watchRef.ref} className="max-w-3xl mx-auto text-center">
@@ -415,7 +535,7 @@ export default function LandingPage() {
         <div ref={audienceRef.ref} className="max-w-4xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-6">
           {[
             { icon: <IconGraduate className="w-7 h-7 text-blue-600" />, iconBg: 'bg-blue-50', title: 'For Students',  desc: 'Get AI feedback on assignments, practice exam questions, track your progress, and get the grades you deserve.', link: '/auth', label: 'Start Studying Free', delay: 'delay-1' },
-            { icon: <IconUsers    className="w-7 h-7 text-purple-600" />, iconBg: 'bg-purple-50', title: 'For Educators', desc: 'Save hours on marking. Get curriculum-aligned analytics, AI feedback tools, and insights that improve student outcomes.', link: '#contact', label: 'Learn More', delay: 'delay-2' },
+            { icon: <IconUsers    className="w-7 h-7 text-blue-600" />, iconBg: 'bg-blue-50', title: 'For Educators', desc: 'Save hours on marking. Get curriculum-aligned analytics, AI feedback tools, and insights that improve student outcomes.', link: '#contact', label: 'Learn More', delay: 'delay-2' },
           ].map(c => (
             <div key={c.title} className={`reveal ${c.delay} ${v(audienceRef)}`}>
               <div className={`${cardBase} text-center`}>
@@ -451,7 +571,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-8 mb-12">
             <div className="col-span-2 sm:col-span-1">
               <div className="flex items-center gap-2 mb-3">
-                <div className="w-7 h-7 rounded-md bg-purple-600 flex items-center justify-center"><IconBolt className="w-3.5 h-3.5 text-white" /></div>
+                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-sm"><IconBolt className="w-3.5 h-3.5 text-white" /></div>
                 <span className="font-bold text-gray-900">UniPulse</span>
               </div>
               <p className="text-sm text-gray-400">The Future of Education</p>
