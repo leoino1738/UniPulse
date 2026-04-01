@@ -9,36 +9,41 @@ class ContentService:
     def __init__(self, db: Session):
         self.db = db
 
-async def upload(
-    self,
-    file_bytes: bytes,
-    filename: str,
-    content_type: str,
-    course_id: int,
-    unit_id: int | None,
-    title: str,
-    material_type: MaterialType,
-    file_size_bytes: int,
-    user_id: int,
-) -> CourseMaterial:
-     from services.storage_service import StorageService
-     storage = StorageService()
-     file_url = self.storage.upload_file(file_bytes, key=f"materials/{course_id}/{filename}", content_type=content_type)
+    async def upload(
+        self,
+        file_bytes: bytes,
+        filename: str,
+        content_type: str,
+        course_id: int,
+        unit_id: int | None,
+        title: str,
+        material_type: MaterialType,
+        file_size_bytes: int,
+        user_id: int,
+    ) -> CourseMaterial:
+        from services.storage_service import StorageService
 
-    material = CourseMaterial(
-        course_id=course_id,
-        unit_id=unit_id,
-        title=title,
-        type=material_type,
-        file_url=file_url,
-        file_size_bytes=file_size_bytes,
-        processing_status=ProcessingStatus.PENDING,
-    )
-    self.db.add(material)
-    self.db.commit()
-    self.db.refresh(material)
-    enqueue_processing(material.id)
-    return material
+        storage = StorageService()
+        file_url = storage.upload(
+            file_bytes,
+            key=f"materials/{course_id}/{filename}",
+            content_type=content_type,
+        )
+
+        material = CourseMaterial(
+            course_id=course_id,
+            unit_id=unit_id,
+            title=title,
+            type=material_type,
+            file_url=file_url,
+            file_size_bytes=file_size_bytes,
+            processing_status=ProcessingStatus.PENDING,
+        )
+        self.db.add(material)
+        self.db.commit()
+        self.db.refresh(material)
+        enqueue_processing(material.id)
+        return material
 
     def get_status(self, material_id: int) -> CourseMaterial:
         material = self.db.get(CourseMaterial, material_id)
