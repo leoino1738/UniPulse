@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from config import settings
 from middleware.auth_middleware import AutoRefreshMiddleware
 from models.base import create_db_and_tables
-from routers import auth, courses, content, study, feedback
+from routers import auth, courses, content, queue, study, feedback
 
 
 @asynccontextmanager
@@ -39,6 +39,7 @@ app.include_router(courses.router, prefix="/api/courses", tags=["courses"])
 app.include_router(content.router, prefix="/api/content", tags=["content"])
 app.include_router(study.router, prefix="/api/study", tags=["study"])
 app.include_router(feedback.router, prefix="/api/feedback", tags=["feedback"])
+app.include_router(queue.router, prefix="/api/queue", tags=["queue"])
 
 
 @app.get("/health", tags=["health"])
