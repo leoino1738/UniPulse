@@ -27,7 +27,7 @@ def _make_pdf_bytes(pages_text: list[str]) -> bytes:
 
 def test_url_to_key_full_url():
     """Convert full Spaces URL to storage key."""
-    with patch("services.content_pipeline.pdf_parser.settings") as mock_settings:
+    with patch("config.settings") as mock_settings:
         mock_settings.SPACES_ENDPOINT = "https://syd1.digitaloceanspaces.com"
         mock_settings.SPACES_BUCKET = "unipulse"
         url = "https://syd1.digitaloceanspaces.com/unipulse/materials/1/doc.pdf"
@@ -36,7 +36,7 @@ def test_url_to_key_full_url():
 
 def test_url_to_key_already_key():
     """If URL is already a key, return as-is."""
-    with patch("services.content_pipeline.pdf_parser.settings") as mock_settings:
+    with patch("config.settings") as mock_settings:
         mock_settings.SPACES_ENDPOINT = "https://syd1.digitaloceanspaces.com"
         mock_settings.SPACES_BUCKET = "unipulse"
         assert _url_to_key("pending/doc.pdf") == "pending/doc.pdf"
