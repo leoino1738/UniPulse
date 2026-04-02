@@ -117,10 +117,10 @@ function Typewriter({ words, speed = 80, delayBetweenWords = 2000 }: { words: st
 // ─── Shared styles ────────────────────────────────────────────────────────────
 
 const btnPrimary =
-  'inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 hover:scale-[1.04] hover:-translate-y-0.5 active:scale-[0.97] active:translate-y-0 text-white font-semibold px-6 py-3 rounded-lg transition-all duration-200 text-sm shadow-sm hover:shadow-lg';
+  'inline-flex items-center justify-center gap-2 bg-[#023e8a] hover:bg-[#03045E] hover:scale-[1.04] hover:-translate-y-0.5 active:scale-[0.97] active:translate-y-0 text-white font-semibold px-6 py-3 rounded-lg transition-all duration-200 text-sm shadow-sm hover:shadow-lg';
 
 const btnOutline =
-  'inline-flex items-center justify-center gap-2 border border-gray-300 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50 hover:scale-[1.04] hover:-translate-y-0.5 active:scale-[0.97] active:translate-y-0 text-gray-700 font-semibold px-6 py-3 rounded-lg transition-all duration-200 text-sm';
+  'inline-flex items-center justify-center gap-2 border border-gray-300 hover:border-[#0099B8] hover:text-[#023e8a] hover:bg-[#A5E6F3]/10 hover:scale-[1.04] hover:-translate-y-0.5 active:scale-[0.97] active:translate-y-0 text-gray-700 font-semibold px-6 py-3 rounded-lg transition-all duration-200 text-sm';
 
 const cardBase =
   'card-hover rounded-xl border border-gray-100 bg-white p-6 shadow-sm';
@@ -128,19 +128,18 @@ const cardBase =
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
 const FEATURES = [
-  { icon: <IconDocument className="w-6 h-6" />, color: 'text-blue-600 bg-blue-50', title: 'AI Assignment Marker',  desc: 'Upload or type your written response and get detailed AI feedback on argument structure, evidence use, and academic writing. Like having a tutor read every draft.' },
-  { icon: <IconQuiz     className="w-6 h-6" />, color: 'text-blue-600 bg-blue-50', title: 'Live Quiz Mode',         desc: 'Challenge classmates to real-time quiz sessions on any topic. Live leaderboard, instant results, and competitive fun that makes revision addictive.' },
-  { icon: <IconChat     className="w-6 h-6" />, color: 'text-blue-600 bg-blue-50', title: '24/7 AI Tutor',          desc: 'Stuck at midnight before an exam? Ask the AI tutor anything about your course. It knows your subject material and gives contextual, accurate answers.' },
-  { icon: <IconChart    className="w-6 h-6" />, color: 'text-blue-600 bg-blue-50', title: 'Smart Study Planner',    desc: 'UniPulse tracks your upcoming assignments and exams, analyses your weak areas, and tells you exactly which topics to study next to improve your grades.' },
+  { icon: <IconDocument className="w-6 h-6" />, color: 'text-[#FFFFFF] bg-[#023e8a]', title: 'AI Assignment Marker',  desc: 'Upload or type your written response and get detailed AI feedback on argument structure, evidence use, and academic writing. Like having a tutor read every draft.' },
+  { icon: <IconQuiz     className="w-6 h-6" />, color: 'text-[#FFFFFF] bg-[#023e8a]', title: 'Live Quiz Mode',         desc: 'Challenge classmates to real-time quiz sessions on any topic. Live leaderboard, instant results, and competitive fun that makes revision addictive.' },
+  { icon: <IconChat     className="w-6 h-6" />, color: 'text-[#FFFFFF] bg-[#023e8a]', title: '24/7 AI Tutor',          desc: 'Stuck at midnight before an exam? Ask the AI tutor anything about your course. It knows your subject material and gives contextual, accurate answers.' },
+  { icon: <IconChart    className="w-6 h-6" />, color: 'text-[#FFFFFF] bg-[#023e8a]', title: 'Smart Study Planner',    desc: 'UniPulse tracks your upcoming assignments and exams, analyses your weak areas, and tells you exactly which topics to study next to improve your grades.' },
 ];
 
 const FEATURE_LIST = [
-  { icon: <IconBolt    className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', title: 'Instant AI Feedback',      desc: 'Get examiner-quality feedback on written responses in seconds. See which marking criteria you hit and what to improve.' },
-  { icon: <IconUpload  className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', title: 'Upload Lecture Materials',  desc: 'Upload lecture slides, readings, notes, and recordings. UniPulse turns them into practice questions and study summaries.' },
-  { icon: <IconTarget  className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', title: 'Track Your Progress',      desc: 'See your grades improve over time with detailed analytics and predicted performance across all your units.' },
-  { icon: <IconTrophy  className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', title: 'Compete and Motivate',     desc: 'Climb leaderboards, earn study streaks, and challenge friends. Studying is better with a bit of competition.' },
+  { icon: <IconBolt    className="w-5 h-5" />, color: 'text-[#FFFFFF] bg-[#023e8a]', title: 'Instant AI Feedback',      desc: 'Get examiner-quality feedback on written responses in seconds. See which marking criteria you hit and what to improve.' },
+  { icon: <IconUpload  className="w-5 h-5" />, color: 'text-[#FFFFFF] bg-[#023e8a]', title: 'Upload Lecture Materials',  desc: 'Upload lecture slides, readings, notes, and recordings. UniPulse turns them into practice questions and study summaries.' },
+  { icon: <IconTarget  className="w-5 h-5" />, color: 'text-[#FFFFFF] bg-[#023e8a]', title: 'Track Your Progress',      desc: 'See your grades improve over time with detailed analytics and predicted performance across all your units.' },
+  { icon: <IconTrophy  className="w-5 h-5" />, color: 'text-[#FFFFFF] bg-[#023e8a]', title: 'Compete and Motivate',     desc: 'Climb leaderboards, earn study streaks, and challenge friends. Studying is better with a bit of competition.' },
 ];
-
 
 const SUBJECTS = ['Computer Science', 'Business', 'Law', 'Psychology', 'Engineering', 'Medicine', 'Education'];
 const DELAYS   = ['delay-1', 'delay-2', 'delay-3', 'delay-4'] as const;
@@ -148,16 +147,16 @@ const DELAYS   = ['delay-1', 'delay-2', 'delay-3', 'delay-4'] as const;
 // ─── Navbar ───────────────────────────────────────────────────────────────────
 
 const PRODUCT_ITEMS = [
-  { icon: <IconDocument className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: 'AI Assignment Marker',  desc: 'AI feedback on written work'       },
-  { icon: <IconQuiz     className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: 'Live Quiz Mode',         desc: 'Real-time competitive quizzes'     },
-  { icon: <IconChat     className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: '24/7 AI Tutor',          desc: 'Ask anything, anytime'             },
-  { icon: <IconChart    className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: 'Smart Study Planner',    desc: 'Plan your study schedule'          },
+  { icon: <IconDocument className="w-5 h-5" />, color: 'text-[#FFFFFF] bg-[#023e8a]', label: 'AI Assignment Marker',  desc: 'AI feedback on written work'       },
+  { icon: <IconQuiz     className="w-5 h-5" />, color: 'text-[#FFFFFF] bg-[#023e8a]', label: 'Live Quiz Mode',         desc: 'Real-time competitive quizzes'     },
+  { icon: <IconChat     className="w-5 h-5" />, color: 'text-[#FFFFFF] bg-[#023e8a]', label: '24/7 AI Tutor',          desc: 'Ask anything, anytime'             },
+  { icon: <IconChart    className="w-5 h-5" />, color: 'text-[#FFFFFF] bg-[#023e8a]', label: 'Smart Study Planner',    desc: 'Plan your study schedule'          },
 ];
 
 const RESOURCES_ITEMS = [
-  { icon: <IconGraduate className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: 'About Us',           desc: 'Our story and mission'   },
-  { icon: <IconUsers    className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: 'Contact Us',         desc: 'Get in touch with us'    },
-  { icon: <IconCheck className="w-5 h-5" />, color: 'text-blue-600 bg-blue-50', label: 'Terms of Service', desc: 'Our terms and policies' },
+  { icon: <IconGraduate className="w-5 h-5" />, color: 'text-[#FFFFFF] bg-[#023e8a]', label: 'About Us',           desc: 'Our story and mission'   },
+  { icon: <IconUsers    className="w-5 h-5" />, color: 'text-[#FFFFFF] bg-[#023e8a]', label: 'Contact Us',         desc: 'Get in touch with us'    },
+  { icon: <IconCheck    className="w-5 h-5" />, color: 'text-[#FFFFFF] bg-[#023e8a]', label: 'Terms of Service',   desc: 'Our terms and policies'  },
 ];
 
 function Chevron({ open }: { open: boolean }) {
@@ -181,7 +180,7 @@ function DropdownItem({ icon, color, label, desc }: { icon: React.ReactNode; col
         {icon}
       </div>
       <div>
-        <p className="text-sm font-semibold text-gray-900 group-hover:text-blue-600 transition-colors duration-150">{label}</p>
+        <p className="text-sm font-semibold text-gray-900 group-hover:text-[#023e8a] transition-colors duration-150">{label}</p>
         <p className="text-xs text-gray-400 mt-0.5">{desc}</p>
       </div>
     </a>
@@ -214,7 +213,7 @@ function Navbar() {
 
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2.5 flex-shrink-0">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-sm">
+          <div className="w-10 h-10 rounded-full flex items-center justify-center shadow-sm" style={{ background: 'linear-gradient(135deg, #006AA3, #03045E)' }}>
             <IconBolt className="w-5 h-5 text-white" />
           </div>
           <span className="font-bold text-gray-900 text-xl tracking-tight">UniPulse</span>
@@ -261,7 +260,7 @@ function Navbar() {
 
         {/* Right side */}
         <div className="flex items-center gap-3">
-          <Link to="/auth" className="btn-pulse bg-blue-600 hover:bg-blue-700 active:scale-[0.97] text-white text-base font-medium px-4 py-2 rounded-lg transition-all duration-150 shadow-sm hover:shadow-md">
+          <Link to="/auth" className="btn-pulse bg-[#023e8a] hover:bg-[#03045E] active:scale-[0.97] text-white text-base font-medium px-4 py-2 rounded-lg transition-all duration-150 shadow-sm hover:shadow-md">
             Get Started
           </Link>
           {/* Mobile hamburger */}
@@ -286,18 +285,18 @@ function Navbar() {
           {PRODUCT_ITEMS.map(item => (
             <a key={item.label} href="#" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 transition-colors group" onClick={() => setMobileOpen(false)}>
               <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${item.color}`}>{item.icon}</div>
-              <span className="text-sm text-gray-700 group-hover:text-blue-600 transition-colors">{item.label}</span>
+              <span className="text-sm text-gray-700 group-hover:text-[#023e8a] transition-colors">{item.label}</span>
             </a>
           ))}
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest px-2 pt-3 pb-1">Resources</p>
           {RESOURCES_ITEMS.map(item => (
             <a key={item.label} href="#" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 transition-colors group" onClick={() => setMobileOpen(false)}>
               <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${item.color}`}>{item.icon}</div>
-              <span className="text-sm text-gray-700 group-hover:text-blue-600 transition-colors">{item.label}</span>
+              <span className="text-sm text-gray-700 group-hover:text-[#023e8a] transition-colors">{item.label}</span>
             </a>
           ))}
           <div className="pt-3 border-t border-gray-100">
-            <a href="#" className="block px-2 py-2 text-sm text-gray-700 hover:text-blue-600 transition-colors" onClick={() => setMobileOpen(false)}>Pricing</a>
+            <a href="#" className="block px-2 py-2 text-sm text-gray-700 hover:text-[#023e8a] transition-colors" onClick={() => setMobileOpen(false)}>Pricing</a>
           </div>
         </div>
       )}
@@ -320,7 +319,6 @@ export default function LandingPage() {
   const audienceRef     = useInView();
   const ctaRef          = useInView();
 
-  // shorthand: returns 'visible' or ''
   const v = (r: ReturnType<typeof useInView>) => r.inView ? 'visible' : '';
 
   return (
@@ -333,12 +331,12 @@ export default function LandingPage() {
       {/* ── Hero ─────────────────────────────────────────────────── */}
       <section className="py-16 px-4 sm:px-6 text-center">
         <div ref={heroRef.ref} className="max-w-3xl mx-auto">
-          <p className={`reveal ${v(heroRef)} text-xs font-semibold tracking-widest text-blue-600 uppercase mb-4`}>
+          <p className={`reveal ${v(heroRef)} text-xs font-semibold tracking-widest text-[#023e8a] uppercase mb-4`}>
             AI-Powered University Study
           </p>
           <h1 className={`reveal delay-1 ${v(heroRef)} text-5xl sm:text-6xl font-extrabold text-gray-900 leading-tight mb-4`}>
             <Typewriter words={TYPEWRITER_WORDS} /><br />
-            <span className="text-blue-600">Get Instant AI Support.</span>
+            <span className="text-[#023e8a]">Get Instant AI Support.</span>
           </h1>
           <p className={`reveal delay-2 ${v(heroRef)} text-lg text-gray-500 max-w-xl mx-auto mb-8`}>
             Submit written responses, get AI feedback on your assignments, and let UniPulse guide your revision, calibrated to your specific university course.
@@ -358,7 +356,7 @@ export default function LandingPage() {
           </p>
           <div className={`reveal delay-1 ${v(pillsRef)} flex flex-wrap justify-center gap-2 mb-3`}>
             {SUBJECTS.map(s => (
-              <span key={s} className="px-4 py-1.5 rounded-full border border-gray-300 text-sm text-gray-700 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50 hover:scale-105 hover:-translate-y-0.5 hover:shadow-sm cursor-pointer transition-all duration-200 inline-block">{s}</span>
+              <span key={s} className="px-4 py-1.5 rounded-full border border-gray-300 text-sm text-gray-700 hover:border-[#0099B8] hover:text-[#023e8a] hover:bg-[#A5E6F3]/10 hover:scale-105 hover:-translate-y-0.5 hover:shadow-sm cursor-pointer transition-all duration-200 inline-block">{s}</span>
             ))}
           </div>
           <p className={`reveal delay-2 ${v(pillsRef)} text-xs text-gray-400`}>
@@ -370,7 +368,7 @@ export default function LandingPage() {
       {/* ── Stats bar ────────────────────────────────────────────── */}
       <section className="py-16 px-4 sm:px-6">
         <div ref={statsRef.ref} className="max-w-4xl mx-auto">
-          <div className={`reveal ${v(statsRef)} rounded-2xl bg-gradient-to-r from-purple-600 to-blue-500 p-10 grid grid-cols-1 sm:grid-cols-3 gap-8 text-white text-center shadow-lg`}>
+          <div className={`reveal ${v(statsRef)} rounded-2xl p-10 grid grid-cols-1 sm:grid-cols-3 gap-8 text-white text-center shadow-lg`} style={{ background: 'linear-gradient(to right, #03045E, #006AA3)' }}>
             {[
               { value: '50,000+', label: 'Practice Questions' },
               { value: '200+',    label: 'University Units Covered' },
@@ -388,13 +386,13 @@ export default function LandingPage() {
       {/* ── Results callout ──────────────────────────────────────── */}
       <section className="py-16 px-4 sm:px-6 text-center">
         <div ref={resultsRef.ref} className="max-w-2xl mx-auto">
-          <p className={`reveal ${v(resultsRef)} text-xs font-semibold tracking-widest text-blue-600 uppercase mb-3`}>Results</p>
+          <p className={`reveal ${v(resultsRef)} text-xs font-semibold tracking-widest text-[#006AA3] uppercase mb-3`}>Results</p>
           <h2 className={`reveal delay-1 ${v(resultsRef)} text-3xl sm:text-4xl font-extrabold text-gray-900 leading-tight`}>
             Students using UniPulse are{' '}
-            <span className="text-blue-600">3x more likely</span>{' '}
+            <span className="text-[#023e8a]">3x more likely</span>{' '}
             to achieve a distinction or higher.
           </h2>
-          <a href="#" className={`reveal delay-2 ${v(resultsRef)} inline-block mt-4 text-sm text-blue-600 hover:underline font-medium`}>
+          <a href="#" className={`reveal delay-2 ${v(resultsRef)} inline-block mt-4 text-sm text-[#006AA3] hover:underline font-medium`}>
             Read the research
           </a>
         </div>
@@ -404,7 +402,7 @@ export default function LandingPage() {
       <section id="demo" className="py-16 px-4 sm:px-6">
         <div className="max-w-3xl mx-auto">
           <div ref={demoHeadRef.ref} className="text-center mb-10">
-            <p className={`reveal ${v(demoHeadRef)} text-xs font-semibold tracking-widest text-blue-600 uppercase mb-3`}>See It In Action</p>
+            <p className={`reveal ${v(demoHeadRef)} text-xs font-semibold tracking-widest text-[#006AA3] uppercase mb-3`}>See It In Action</p>
             <h2 className={`reveal delay-1 ${v(demoHeadRef)} text-3xl sm:text-4xl font-extrabold text-gray-900`}>From response to feedback in seconds</h2>
             <p className={`reveal delay-2 ${v(demoHeadRef)} text-gray-500 mt-3`}>Each mark is awarded based on real assessment rubrics and academic criteria.</p>
           </div>
@@ -460,7 +458,7 @@ export default function LandingPage() {
         <div className="max-w-5xl mx-auto">
           <div ref={featuresRef.ref}>
             <div className={`reveal text-center mb-12 ${v(featuresRef)}`}>
-              <p className="text-xs font-semibold tracking-widest text-blue-600 uppercase mb-3">More Than Just Marking</p>
+              <p className="text-xs font-semibold tracking-widest text-[#006AA3] uppercase mb-3">More Than Just Marking</p>
               <h2 className="text-3xl sm:text-4xl font-extrabold text-gray-900">Everything you need in one platform</h2>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -481,7 +479,7 @@ export default function LandingPage() {
       {/* ── Watch section ─────────────────────────────────────────── */}
       <section className="py-16 px-4 sm:px-6">
         <div ref={watchRef.ref} className="max-w-3xl mx-auto text-center">
-          <p className={`reveal ${v(watchRef)} text-xs font-semibold tracking-widest text-blue-600 uppercase mb-3`}>See It In Action</p>
+          <p className={`reveal ${v(watchRef)} text-xs font-semibold tracking-widest text-[#006AA3] uppercase mb-3`}>See It In Action</p>
           <h2 className={`reveal delay-1 ${v(watchRef)} text-3xl sm:text-4xl font-extrabold text-gray-900 mb-3`}>Watch UniPulse Work</h2>
           <p className={`reveal delay-2 ${v(watchRef)} text-gray-500 mb-8`}>
             See AI marking a student's written assignment against real assessment criteria in real time.
@@ -495,7 +493,7 @@ export default function LandingPage() {
             </div>
             <div className="py-16 flex flex-col items-center justify-center gap-4">
               <span className="text-xs font-medium bg-green-100 text-green-700 px-3 py-1 rounded-full">Demo: AI Marking</span>
-              <button className="w-16 h-16 rounded-full bg-blue-600 hover:bg-blue-700 hover:scale-110 active:scale-95 text-white flex items-center justify-center shadow-lg transition-all duration-150">
+              <button className="w-16 h-16 rounded-full bg-[#023e8a] hover:bg-[#03045E] hover:scale-110 active:scale-95 text-white flex items-center justify-center shadow-lg transition-all duration-150">
                 <IconPlay className="w-8 h-8 ml-1" />
               </button>
               <p className="text-xs text-gray-400">Click to preview: AI marking in real time</p>
@@ -508,7 +506,7 @@ export default function LandingPage() {
       <section className="py-16 px-4 sm:px-6">
         <div ref={featureListRef.ref} className="max-w-5xl mx-auto">
           <div className={`reveal text-center mb-12 ${v(featureListRef)}`}>
-            <p className="text-xs font-semibold tracking-widest text-blue-600 uppercase mb-3">Features</p>
+            <p className="text-xs font-semibold tracking-widest text-[#006AA3] uppercase mb-3">Features</p>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-gray-900">Built to help you get better grades</h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -525,7 +523,7 @@ export default function LandingPage() {
             ))}
           </div>
           <div className={`reveal delay-4 ${v(featureListRef)} text-center mt-10`}>
-            <a href="#" className="text-sm text-blue-600 hover:underline font-medium">See all features</a>
+            <a href="#" className="text-sm text-[#006AA3] hover:underline font-medium">See all features</a>
           </div>
         </div>
       </section>
@@ -534,8 +532,8 @@ export default function LandingPage() {
       <section id="audience" className="py-16 px-4 sm:px-6">
         <div ref={audienceRef.ref} className="max-w-4xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-6">
           {[
-            { icon: <IconGraduate className="w-7 h-7 text-blue-600" />, iconBg: 'bg-blue-50', title: 'For Students',  desc: 'Get AI feedback on assignments, practice exam questions, track your progress, and get the grades you deserve.', link: '/auth', label: 'Start Studying Free', delay: 'delay-1' },
-            { icon: <IconUsers    className="w-7 h-7 text-blue-600" />, iconBg: 'bg-blue-50', title: 'For Educators', desc: 'Save hours on marking. Get curriculum-aligned analytics, AI feedback tools, and insights that improve student outcomes.', link: '#contact', label: 'Learn More', delay: 'delay-2' },
+            { icon: <IconGraduate className="w-7 h-7 text-[#FFFFFF]" />, iconBg: 'bg-[#023e8a]', title: 'For Students',  desc: 'Get AI feedback on assignments, practice exam questions, track your progress, and get the grades you deserve.', link: '/auth', label: 'Start Studying Free', delay: 'delay-1' },
+            { icon: <IconUsers    className="w-7 h-7 text-[#FFFFFF]" />, iconBg: 'bg-[#023e8a]', title: 'For Educators', desc: 'Save hours on marking. Get curriculum-aligned analytics, AI feedback tools, and insights that improve student outcomes.', link: '#contact', label: 'Learn More', delay: 'delay-2' },
           ].map(c => (
             <div key={c.title} className={`reveal ${c.delay} ${v(audienceRef)}`}>
               <div className={`${cardBase} text-center`}>
@@ -543,8 +541,8 @@ export default function LandingPage() {
                 <h3 className="font-bold text-xl text-gray-900 mb-2">{c.title}</h3>
                 <p className="text-sm text-gray-500 mb-6 leading-relaxed">{c.desc}</p>
                 {c.link.startsWith('/')
-                  ? <Link to={c.link} className="text-sm font-semibold text-blue-600 hover:underline">{c.label}</Link>
-                  : <a href={c.link}  className="text-sm font-semibold text-blue-600 hover:underline">{c.label}</a>}
+                  ? <Link to={c.link} className="text-sm font-semibold text-[#006AA3] hover:underline">{c.label}</Link>
+                  : <a href={c.link}  className="text-sm font-semibold text-[#006AA3] hover:underline">{c.label}</a>}
               </div>
             </div>
           ))}
@@ -554,7 +552,7 @@ export default function LandingPage() {
       {/* ── CTA ──────────────────────────────────────────────────── */}
       <section className="py-16 px-4 sm:px-6">
         <div ref={ctaRef.ref} className="max-w-3xl mx-auto">
-          <div className={`reveal ${v(ctaRef)} rounded-2xl border-2 border-blue-100 bg-white p-12 text-center shadow-sm hover:shadow-md transition-shadow duration-300`}>
+          <div className={`reveal ${v(ctaRef)} rounded-2xl border-2 border-[#006AA3]/30 bg-white p-12 text-center shadow-sm hover:shadow-md transition-shadow duration-300`}>
             <h2 className={`reveal delay-1 ${v(ctaRef)} text-3xl sm:text-4xl font-extrabold text-gray-900 mb-3`}>Ready to study smarter?</h2>
             <p className={`reveal delay-2 ${v(ctaRef)} text-gray-500 mb-8`}>Join thousands of university students using AI-powered feedback to improve their grades.</p>
             <div className={`reveal delay-3 ${v(ctaRef)} flex flex-col sm:flex-row gap-3 justify-center`}>
@@ -571,7 +569,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-8 mb-12">
             <div className="col-span-2 sm:col-span-1">
               <div className="flex items-center gap-2 mb-3">
-                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-sm"><IconBolt className="w-3.5 h-3.5 text-white" /></div>
+                <div className="w-7 h-7 rounded-full flex items-center justify-center shadow-sm" style={{ background: 'linear-gradient(135deg, #006AA3, #03045E)' }}><IconBolt className="w-3.5 h-3.5 text-white" /></div>
                 <span className="font-bold text-gray-900">UniPulse</span>
               </div>
               <p className="text-sm text-gray-400">The Future of Education</p>
@@ -586,7 +584,7 @@ export default function LandingPage() {
               <div key={col.heading}>
                 <p className="text-sm font-semibold text-gray-900 mb-3">{col.heading}</p>
                 <ul className="space-y-2">
-                  {col.links.map(l => <li key={l}><a href="#" className="text-sm text-gray-500 hover:text-blue-600 transition-colors duration-150">{l}</a></li>)}
+                  {col.links.map(l => <li key={l}><a href="#" className="text-sm text-gray-500 hover:text-[#023e8a] transition-colors duration-150">{l}</a></li>)}
                 </ul>
               </div>
             ))}
@@ -601,7 +599,7 @@ export default function LandingPage() {
                 { label: 'LinkedIn',  path: 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z' },
                 { label: 'TikTok',   path: 'M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z' },
               ].map(s => (
-                <a key={s.label} href="#" aria-label={s.label} className="text-gray-400 hover:text-gray-700 hover:scale-110 transition-all duration-150">
+                <a key={s.label} href="#" aria-label={s.label} className="text-gray-400 hover:text-[#023e8a] hover:scale-110 transition-all duration-150">
                   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d={s.path} /></svg>
                 </a>
               ))}

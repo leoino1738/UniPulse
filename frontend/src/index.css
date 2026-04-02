@@ -58,9 +58,9 @@
 
 /* Pulse ring for CTA button */
 @keyframes pulse-ring {
-  0%   { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.5); }
-  70%  { box-shadow: 0 0 0 8px rgba(37, 99, 235, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+  0%   { box-shadow: 0 0 0 0 rgba(3, 4, 94, 0.5); }
+  70%  { box-shadow: 0 0 0 8px rgba(3, 4, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(3, 4, 94, 0); }
 }
 .btn-pulse {
   animation: pulse-ring 2s ease-out infinite;
@@ -73,3 +73,4 @@
 .delay-4 { animation-delay: 0.66s; }
 .delay-5 { animation-delay: 0.83s; }
 .delay-6 { animation-delay: 1.00s; }
+
