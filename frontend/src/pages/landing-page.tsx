@@ -253,9 +253,9 @@ function Navbar() {
           </div>
 
           {/* Pricing */}
-          <a href="#" className={`${navLinkClass} px-3 py-2 rounded-lg hover:bg-gray-50`}>
+          <Link to="/pricing" className={`${navLinkClass} px-3 py-2 rounded-lg hover:bg-gray-50`}>
             Pricing
-          </a>
+          </Link>
         </div>
 
         {/* Right side */}
@@ -296,7 +296,7 @@ function Navbar() {
             </a>
           ))}
           <div className="pt-3 border-t border-gray-100">
-            <a href="#" className="block px-2 py-2 text-sm text-gray-700 hover:text-[#023e8a] transition-colors" onClick={() => setMobileOpen(false)}>Pricing</a>
+            <Link to="/pricing" className="block px-2 py-2 text-sm text-gray-700 hover:text-blue-600 transition-colors" onClick={() => setMobileOpen(false)}>Pricing</Link>
           </div>
         </div>
       )}
@@ -557,7 +557,7 @@ export default function LandingPage() {
             <p className={`reveal delay-2 ${v(ctaRef)} text-gray-500 mb-8`}>Join thousands of university students using AI-powered feedback to improve their grades.</p>
             <div className={`reveal delay-3 ${v(ctaRef)} flex flex-col sm:flex-row gap-3 justify-center`}>
               <Link to="/auth" className={btnPrimary}><IconBolt className="w-4 h-4" /> Start Studying, Free</Link>
-              <a href="#features" className={btnOutline}>See Pricing</a>
+              <Link to="/pricing" className={btnOutline}>See Pricing</Link>
             </div>
           </div>
         </div>

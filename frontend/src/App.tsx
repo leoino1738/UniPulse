@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import AuthPage from './pages/auth-page';
 import DashboardPage from './pages/dashboard-page';
 import LandingPage from './pages/landing-page';
+import PricingPage from './pages/pricing-page';
 
 export default function App() {
   return (
@@ -13,6 +14,9 @@ export default function App() {
         <Routes>
           {/* Public landing page */}
           <Route path="/" element={<LandingPage />} />
+
+          {/* Public pricing page */}
+          <Route path="/pricing" element={<PricingPage />} />
 
           {/* Public — auth page handles login and register in a single toggling form */}
           <Route path="/auth" element={<AuthPage />} />
@@ -28,7 +32,7 @@ export default function App() {
           />
 
           {/* Catch-all: redirect unknown routes to dashboard */}
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
