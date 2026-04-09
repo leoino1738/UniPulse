@@ -23,6 +23,9 @@ for slide in prs.slides:
             if text:
                 body.append(text)
 
+        if shape.has_chart:
+            body.append("(Has Embeded Chart)")
+
     bodytext = "\n".join(body)
 
 
