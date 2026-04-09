@@ -1,9 +1,12 @@
 import logging
-
 from sqlmodel import Session
-
 from models.base import engine
+
+from models.user import User
+from models.course import Course, CourseUnit
 from models.content import CourseMaterial, ProcessingStatus, Summary
+from models.question import GeneratedQuestion, UserAttempt
+from models.submission import AssignmentSubmission, AssignmentFeedback, FeedbackCriteriaScore
 
 logger = logging.getLogger(__name__)
 

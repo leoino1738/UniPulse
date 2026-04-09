@@ -24,7 +24,7 @@ class ContentService:
         from services.storage_service import StorageService
 
         storage = StorageService()
-        file_url = storage.upload(
+        file_url = storage.upload_file(
             file_bytes,
             key=f"materials/{course_id}/{filename}",
             content_type=content_type,
