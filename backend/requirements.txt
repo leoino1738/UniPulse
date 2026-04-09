@@ -28,6 +28,9 @@ anthropic==0.28.0
 # PDF extraction
 pdfplumber==0.11.4
 
+# Slide extraction
+python-pptx==1.0.2
+
 # Storage
 boto3==1.34.0
 
