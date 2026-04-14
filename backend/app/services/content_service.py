@@ -1,5 +1,5 @@
 from fastapi import HTTPException
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from models.content import CourseMaterial, MaterialType, ProcessingStatus, Summary
 from workers.processing_worker import enqueue_processing
@@ -45,11 +45,37 @@ class ContentService:
         enqueue_processing(material.id)
         return material
 
-    def get_status(self, material_id: int) -> CourseMaterial:
+    def get_status(self, material_id: int) -> dict:
         material = self.db.get(CourseMaterial, material_id)
         if not material:
             raise HTTPException(status_code=404, detail="Material not found")
-        return material
+        return {
+            "id": material.id,
+            "title": material.title,
+            "processing_status": material.processing_status,
+            "file_type": material.type,
+            "created_at": material.created_at,
+            "updated_at": material.updated_at,
+            "error_message": material.error_message,
+        }
+
+    def get_course_materials(self, course_id: int) -> list[dict]:
+        statement = select(CourseMaterial).where(
+            CourseMaterial.course_id == course_id
+        )
+        materials = self.db.exec(statement).all()
+        return [
+            {
+                "id": m.id,
+                "title": m.title,
+                "processing_status": m.processing_status,
+                "file_type": m.type,
+                "created_at": m.created_at,
+                "updated_at": m.updated_at,
+                "error_message": m.error_message,
+            }
+            for m in materials
+        ]
 
     def get_summary(self, material_id: int) -> Summary:
         material = self.db.get(CourseMaterial, material_id)

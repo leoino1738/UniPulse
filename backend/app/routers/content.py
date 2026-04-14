@@ -7,6 +7,7 @@ from models.base import get_session
 from models.content import MaterialType
 from models.user import User
 from schemas.content_schemas import (
+    CourseMaterialsResponse,
     MaterialStatusResponse,
     MaterialUploadResponse,
     SummaryResponse,
@@ -72,6 +73,18 @@ async def get_processing_status(
     db: Annotated[Session, Depends(get_session)],
 ):
     return ContentService(db).get_status(material_id)
+
+
+@router.get(
+    "/course/{course_id}",
+    response_model=list[CourseMaterialsResponse],
+)
+async def get_course_materials(
+    course_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    return ContentService(db).get_course_materials(course_id)
 
 
 @router.get("/{material_id}/summary", response_model=SummaryResponse)
