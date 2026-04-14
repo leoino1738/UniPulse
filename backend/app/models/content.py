@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional
 
@@ -32,6 +33,8 @@ class CourseMaterial(SQLModel, table=True):
     processing_status: ProcessingStatus = Field(default=ProcessingStatus.PENDING)
     error_message: Optional[str] = None
     extracted_text: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class Transcript(SQLModel, table=True):

@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel
 
 from models.content import MaterialType, ProcessingStatus
@@ -15,6 +17,19 @@ class MaterialStatusResponse(BaseModel):
     id: int
     title: str
     processing_status: ProcessingStatus
+    file_type: MaterialType
+    created_at: datetime
+    updated_at: datetime
+    error_message: str | None
+
+
+class CourseMaterialsResponse(BaseModel):
+    id: int
+    title: str
+    processing_status: ProcessingStatus
+    file_type: MaterialType
+    created_at: datetime
+    updated_at: datetime
     error_message: str | None
 
 
