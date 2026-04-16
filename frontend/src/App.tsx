@@ -5,6 +5,7 @@ import AuthPage from './pages/auth-page';
 import DashboardPage from './pages/dashboard-page';
 import LandingPage from './pages/landing-page';
 import PricingPage from './pages/pricing-page';
+import MaterialsPage from './pages/materials-page';
 
 export default function App() {
   return (
@@ -27,6 +28,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/materials"
+            element={
+              <ProtectedRoute>
+                <MaterialsPage />
               </ProtectedRoute>
             }
           />
