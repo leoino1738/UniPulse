@@ -1,9 +1,15 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import settings
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
 from middleware.auth_middleware import AutoRefreshMiddleware
 from models.base import create_db_and_tables
 from routers import auth, courses, content, queue, study, feedback
