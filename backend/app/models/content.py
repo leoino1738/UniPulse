@@ -53,3 +53,14 @@ class Summary(SQLModel, table=True):
     material_id: int = Field(foreign_key="course_materials.id", unique=True)
     content: str
     key_concepts: Optional[str] = None  # JSON list
+
+
+class Chunk(SQLModel, table=True):
+    __tablename__ = "chunks"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    material_id: int = Field(foreign_key="course_materials.id", index=True)
+    order_index: int
+    title: str
+    content: str
+    source_slide_numbers: str  # JSON list, e.g. "[1, 2, 3]"

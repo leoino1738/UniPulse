@@ -1,10 +1,11 @@
+import json
 import logging
 from sqlmodel import Session
 from models.base import engine
 
 from models.user import User
 from models.course import Course, CourseUnit
-from models.content import CourseMaterial, ProcessingStatus, Summary
+from models.content import Chunk, CourseMaterial, ProcessingStatus, Summary
 from models.question import GeneratedQuestion, UserAttempt
 from models.submission import AssignmentSubmission, AssignmentFeedback, FeedbackCriteriaScore
 
@@ -28,7 +29,22 @@ def process_material(material_id: int) -> None:
             material.extracted_text = text
             db.commit()
 
-            # Step 2: AI summarisation (placeholder)
+            # Step 2: Chunk the extracted text
+            from services.content_pipeline.chunker import chunk_text
+
+            for i, chunk in enumerate(chunk_text(text, material.type)):
+                db.add(
+                    Chunk(
+                        material_id=material.id,
+                        order_index=i,
+                        title=chunk.title,
+                        content=chunk.content,
+                        source_slide_numbers=json.dumps(chunk.source_slide_numbers),
+                    )
+                )
+            db.commit()
+
+            # Step 3: AI summarisation (placeholder)
             summary_text = f"Summary for: {material.title}"  # TODO: call summariser
             db.add(Summary(material_id=material.id, content=summary_text))
 
