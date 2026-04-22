@@ -70,7 +70,7 @@ def _extract_text_from_bytes(pdf_bytes: bytes) -> str:
             for i, page in enumerate(pages):
                 text = page.extract_text()
                 if text and text.strip():
-                    extracted_pages.append(text)
+                    extracted_pages.append(f"[Page {i + 1}]\n{text}")
                 else:
                     empty_pages += 1
 
