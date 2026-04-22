@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional
 
@@ -16,12 +17,24 @@ class Difficulty(str, Enum):
     HARD = "hard"
 
 
+class QuestionSet(SQLModel, table=True):
+    __tablename__ = "question_sets"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    course_id: int = Field(foreign_key="courses.id", index=True)
+    title: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
 class GeneratedQuestion(SQLModel, table=True):
     __tablename__ = "generated_questions"
 
     id: Optional[int] = Field(default=None, primary_key=True)
     course_id: int = Field(foreign_key="courses.id", index=True)
     source_material_id: int = Field(foreign_key="course_materials.id")
+    set_id: Optional[int] = Field(
+        default=None, foreign_key="question_sets.id", index=True
+    )
     question_text: str
     question_type: QuestionType
     correct_answer: str
