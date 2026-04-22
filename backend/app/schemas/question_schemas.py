@@ -16,12 +16,29 @@ class GeneratedQuestionResponse(BaseModel):
     question_type: str
     difficulty: str
     options: list[str] | None  # MC only
+    correct_answer: str
+    explanation: str | None = None
     source_material_title: str
 
 
 class QuestionGenerationResponse(BaseModel):
     questions: list[GeneratedQuestionResponse]
     count: int
+
+
+class AIQuestionOutput(BaseModel):
+    """Internal schema to validate raw LLM output before trusting it.
+
+    Intentionally excludes id and source_material_title — those are
+    assigned by the backend after the LLM call, not produced by the LLM.
+    """
+
+    question_text: str
+    question_type: Literal["multiple_choice", "short_answer"]
+    difficulty: Literal["easy", "medium", "hard"]
+    options: list[str] | None = None
+    correct_answer: str
+    explanation: str | None = None
 
 
 class AttemptRequest(BaseModel):
