@@ -1,41 +1,38 @@
-from typing import Any, List, Dict
-
 from pptx import Presentation
 
-prs = Presentation('test1.pptx')
 
-from pptx import Presentation
-count =0
+def extract_pptx_content(file_path):
+    prs = Presentation(file_path)
 
-slidesoutput = []
+    count = 0
+    slidesoutput = []
 
-for slide in prs.slides:
-    count += 1
-    title = ""
-    if slide.shapes.title:
-        title = slide.shapes.title.text
+    for slide in prs.slides:
+        count += 1
+        title = ""
 
-    body = []
+        if slide.shapes.title:
+            title = slide.shapes.title.text.strip()
 
-    for shape in slide.shapes:
-        if shape.has_text_frame:
-            text = shape.text.strip()
-            if text:
-                body.append(text)
+        body = []
 
-        if shape.has_chart:
-            body.append("(Has Embeded Chart)")
+        for shape in slide.shapes:
+            if shape.has_text_frame:
+                text = shape.text.strip()
+                if text:
+                    body.append(text)
 
-    bodytext = "\n".join(body)
+            if shape.has_chart:
+                body.append("(Has Embedded Chart)")
 
+        bodytext = "\n".join(body)
 
-    slide_data = {
-        "slide": count,
-        "title": title,
-        "body": bodytext,
-    }
+        slide_data = {
+            "slide": count,
+            "title": title,
+            "body": bodytext,
+        }
 
-    slidesoutput.append(slide_data)
+        slidesoutput.append(slide_data)
 
-for s in slidesoutput:
-    print(s)
+    return slidesoutput
