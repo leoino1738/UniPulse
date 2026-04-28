@@ -33,7 +33,32 @@ def fx(tmp_path_factory):
         "simple":     make_pptx(str(d / "simple.pptx"),     [{"title": "My Title", "bodies": ["My Body"]}]),
         "multi":      make_pptx(str(d / "multi.pptx"),      [{"title": "A"}, {"title": "B"}, {"title": "C"}]),
         "no_title":   make_pptx(str(d / "no_title.pptx"),   [{"title": None, "bodies": ["text"]}]),
-        "whitespace": make_pptx(str(d / "whitespace.pptx"), [{"title": "T", "bodies": ["   ", "Real content"]}]),
         "chart":      make_pptx(str(d / "chart.pptx"),      [{"title": "T", "chart": True}]),
     }
 
+def emptypresentation(fx):
+    assert extract_pptx_content(fx["empty"]) == []
+
+def test(fx):
+    result = extract_pptx_content(fx["simple"])
+    assert result[0]["title"] == "My Title"
+    assert "My Body" in result[0]["body"]
+
+def testchartexists(fx):
+    assert "(Has Embedded Chart)" in extract_pptx_content(fx["chart"])[0]["body"]
+ 
+def testchartdoesnotexist(fx):
+    assert "(Has Embedded Chart)" not in extract_pptx_content(fx["simple"])[0]["body"]
+
+def filedoesnotexist(tmp_path):
+    bad = tmp_path / "bad.pptx"
+    bad.write_bytes(b"not a pptx")
+    with pytest.raises(Exception):
+        extract_pptx_content(str(bad))
+
+def multipleelides(fx):
+    result = extract_pptx_content(fx["multi"])
+    assert [r["slide"] for r in result] == [1, 2, 3]
+
+def emptystringtitle(fx):
+    assert extract_pptx_content(fx["no_title"])[0]["title"] == ""
