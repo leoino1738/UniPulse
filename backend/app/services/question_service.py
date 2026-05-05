@@ -55,3 +55,17 @@ class QuestionService:
             limit=f.limit,
             offset=f.offset,
         )
+    
+    def submit_attempt(self, request: AttemptRequest, user_id: int) -> UserAttempt:
+        question = self.db.get(GeneratedQuestion, request.question_id)
+        if not question:
+            raise HTTPException(status_code=404, detail="Question not found")
+        attempt = UserAttempt(
+            question_id=request.question_id,
+            user_id=user_id,
+            answer_text=request.answer_text,
+        )
+        self.db.add(attempt)
+        self.db.commit()
+        self.db.refresh(attempt)
+        return attempt

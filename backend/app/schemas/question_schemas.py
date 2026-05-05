@@ -62,6 +62,12 @@ class QuestionFilterParams(BaseModel):
     limit: Annotated[int, Field(ge=1, le=200)] = 50
     offset: Annotated[int, Field(ge=0)] = 0
 
+class PaginatedQuestionsResponse(BaseModel):
+    items: list[GeneratedQuestionResponse]
+    total: int
+    limit: int
+    offset: int
+
 class AttemptRequest(BaseModel):
     question_id: int
     answer_text: str
