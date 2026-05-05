@@ -2,9 +2,12 @@ from fastapi import HTTPException
 from sqlmodel import Session, select
 
 from models.question import GeneratedQuestion, UserAttempt
-from schemas.question_schemas import AttemptRequest, QuestionGenerationRequest
+from schemas.question_schemas import (
+    AttemptRequest,
+    QuestionFilterParams,
+    QuestionGenerationRequest,
+)
 from services.question_generation_service import QuestionGenerationService
-
 
 class QuestionService:
     def __init__(self, db: Session):
@@ -36,7 +39,19 @@ class QuestionService:
         self.db.refresh(attempt)
         return attempt
 
-    def list_by_course(self, course_id: int) -> list[GeneratedQuestion]:
-        return self.db.exec(
-            select(GeneratedQuestion).where(GeneratedQuestion.course_id == course_id)
-        ).all()
+    def list_by_course(
+        self,
+        course_id: int,
+        filters: QuestionFilterParams | None = None,
+    ) -> tuple[list[GeneratedQuestion], int]:                   #returns paged question
+        gen_service = QuestionGenerationService(self.db)
+        f = filters or QuestionFilterParams()
+        return gen_service.list_for_course(
+            course_id=course_id,
+            unit=f.unit,
+            difficulty=f.difficulty,
+            question_type=f.question_type,
+            source_material_id=f.source_material_id,
+            limit=f.limit,
+            offset=f.offset,
+        )
