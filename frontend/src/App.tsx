@@ -6,6 +6,7 @@ import DashboardPage from './pages/dashboard-page';
 import LandingPage from './pages/landing-page';
 import PricingPage from './pages/pricing-page';
 import MaterialsPage from './pages/materials-page';
+import AITutorPage from './pages/ai-tutor-page';
 
 export default function App() {
   return (
@@ -36,6 +37,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MaterialsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/ai-tutor"
+            element={
+              <ProtectedRoute>
+                <AITutorPage />
               </ProtectedRoute>
             }
           />
