@@ -3,6 +3,7 @@ from sqlmodel import Session, select
 
 from models.question import GeneratedQuestion, UserAttempt
 from schemas.question_schemas import AttemptRequest, QuestionGenerationRequest
+from services.question_generation_service import QuestionGenerationService
 
 
 class QuestionService:
@@ -10,12 +11,16 @@ class QuestionService:
         self.db = db
 
     def generate(
-        self, request: QuestionGenerationRequest, user_id: int
-    ) -> list[GeneratedQuestion]:
-        # TODO: wire up AI question generation pipeline
-        raise HTTPException(
-            status_code=501, detail="Question generation not yet implemented"
-        )
+        self,
+        request: QuestionGenerationRequest,
+        user_id: int,                   # kept in signature for auth/audit; not used yet
+    ) -> tuple[list[GeneratedQuestion], dict]:
+        gen_service = QuestionGenerationService(self.db)
+        try:
+            questions, stats = gen_service.generate(request)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return questions, stats
 
     def submit_attempt(self, request: AttemptRequest, user_id: int) -> UserAttempt:
         question = self.db.get(GeneratedQuestion, request.question_id)

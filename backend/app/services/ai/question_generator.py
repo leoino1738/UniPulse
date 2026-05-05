@@ -7,8 +7,7 @@ from services.ai.base_ai_service import call_ai, load_prompt
 
 logger = logging.getLogger(__name__)
 
-
-class GeneratedQuestion(BaseModel):
+class AIQuestion(BaseModel):
     question_text: str
     question_type: Literal["multiple_choice", "short_answer"]
     difficulty: Literal["easy", "medium", "hard"]
@@ -18,14 +17,14 @@ class GeneratedQuestion(BaseModel):
 
 
 class QuestionsResponse(BaseModel):
-    questions: List[GeneratedQuestion]
+    questions: List[AIQuestion]
 
 
 def generate_questions(
     content: str,
     count: int = 5,
     difficulty: Literal["easy", "medium", "hard"] = "medium",
-    question_types: Optional[List[str]] = None,) -> List[GeneratedQuestion]:
+    question_types: Optional[List[str]] = None,) -> List[AIQuestion]:
 
     """
     Generate practice questions from extracted course content.
