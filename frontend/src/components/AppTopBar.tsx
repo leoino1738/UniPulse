@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 interface Props {
-  activePage?: 'Dashboard' | 'Classes' | 'Materials' | 'AI Tutor' | 'Quizzes';
+  activePage?: 'Dashboard' | 'Classes' | 'Materials' | 'AI Tutor' | 'Settings';
 }
 
 const TABS: { label: string; route: string }[] = [
@@ -10,7 +10,6 @@ const TABS: { label: string; route: string }[] = [
   { label: 'Classes',   route: '/classes' },
   { label: 'Materials', route: '/materials' },
   { label: 'AI Tutor',  route: '/ai-tutor' },
-  { label: 'Quizzes',   route: '/quizzes' },
 ];
 
 function getInitials(name: string): string {
