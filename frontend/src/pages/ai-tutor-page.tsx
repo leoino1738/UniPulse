@@ -165,7 +165,7 @@ export default function AITutorPage() {
               {/* Brand */}
               <div className="flex items-center justify-center gap-2 mb-5">
                 <div
-                  className="w-8 h-8 rounded-full flex items-center justify-center"
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-white shadow-sm flex-shrink-0"
                   style={{ background: 'linear-gradient(135deg, #006AA3, #03045E)' }}
                 >
                   <IconBolt />
