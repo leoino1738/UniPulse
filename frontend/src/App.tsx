@@ -8,6 +8,7 @@ import PricingPage from './pages/pricing-page';
 import MaterialsPage from './pages/materials-page';
 import AITutorPage from './pages/ai-tutor-page';
 import SettingsPage from './pages/settings-page';
+import ClassesPage from './pages/classes-page';
 
 export default function App() {
   return (
@@ -46,6 +47,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <AITutorPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/classes"
+            element={
+              <ProtectedRoute>
+                <ClassesPage />
               </ProtectedRoute>
             }
           />
