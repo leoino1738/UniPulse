@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 interface Props {
-  activePage?: 'Dashboard' | 'Classes' | 'Materials' | 'AI Tutor' | 'Settings';
+  activePage?: 'Dashboard' | 'Classes' | 'Materials' | 'AI Tutor' | 'Settings' | 'Calendar';
 }
 
 const TABS: { label: string; route: string }[] = [
