@@ -9,6 +9,7 @@ import MaterialsPage from './pages/materials-page';
 import AITutorPage from './pages/ai-tutor-page';
 import SettingsPage from './pages/settings-page';
 import ClassesPage from './pages/classes-page';
+import CalendarPage from './pages/calendar-page';
 
 export default function App() {
   return (
@@ -47,6 +48,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <AITutorPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/calendar"
+            element={
+              <ProtectedRoute>
+                <CalendarPage />
               </ProtectedRoute>
             }
           />
