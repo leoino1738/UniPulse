@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
 import ProcessingStatusBadge from '../components/ProcessingStatusBadge';
 import type { ProcessingStatus } from '../services/content-service';
+import FileUpload from '../components/FileUpload';
 
 // ─── Static demo data ────────────────────────────────────────────────────────
 
@@ -288,29 +289,17 @@ export default function DashboardPage() {
           <section className="grid grid-cols-5 gap-5 mb-6">
             {/* Today's uploads */}
             <div className="col-span-3 rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
-              <div className="mb-3">
+            <div className="mb-3">
                 <p className="text-sm font-semibold text-gray-900">Today's upload</p>
                 <p className="text-xs text-gray-400">Drop lecture slides or recordings — we'll process them while you study</p>
               </div>
-              {/* Upload zone */}
-              <div
-                className="relative rounded-2xl border-2 border-dashed border-[#006AA3]/30 hover:border-[#023e8a] hover:bg-[#A5E6F3]/10 p-5 cursor-pointer transition-all"
-                style={{ background: 'linear-gradient(180deg, rgba(165,230,243,0.08) 0%, rgba(255,255,255,0) 100%)' }}
-              >
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl flex items-center justify-center text-white flex-shrink-0"
-                    style={{ background: 'linear-gradient(135deg, #006AA3, #03045E)' }}>
-                    <IconUpload />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-gray-900 text-sm">Drop your lecture slides, notes, or recordings</p>
-                    <p className="text-xs text-gray-500 mt-0.5">PDF, PPTX, DOCX, MP4, MP3 · up to 200 MB</p>
-                  </div>
-                  <button className="hidden sm:inline-flex items-center gap-2 bg-[#023e8a] hover:bg-[#03045E] text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-sm transition-colors">
-                    Browse files
-                  </button>
-                </div>
-              </div>
+              <FileUpload
+                courseId={1}
+                onUploadComplete={(materialId) => {
+                  console.log('Uploaded material:', materialId);
+                }}
+              />
+
               {/* Material cards */}
               <div className="mt-4 grid grid-cols-2 gap-3">
                 {MATERIALS.map(m => (
