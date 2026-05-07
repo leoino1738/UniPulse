@@ -31,10 +31,11 @@ class QuestionGenerationService:
 
         #call AI layer
         ai_questions: list[AIQuestion] = generate_questions(
-            content=material.content,          
+            content=material.content,
             count=request.count,
             difficulty=request.difficulty,
             question_types=request.question_types,
+            material_id=request.source_material_id,
         )
 
         # map and validate each AIQuestion to generatedquestion row
