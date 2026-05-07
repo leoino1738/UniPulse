@@ -2,13 +2,12 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 interface Props {
-  activePage?: 'Dashboard' | 'Classes' | 'Materials' | 'AI Tutor' | 'Settings' | 'Calendar';
+  activePage?: 'Dashboard' | 'Classes' | 'AI Tutor' | 'Settings' | 'Calendar';
 }
 
 const TABS: { label: string; route: string }[] = [
   { label: 'Dashboard', route: '/dashboard' },
   { label: 'Classes',   route: '/classes' },
-  { label: 'Materials', route: '/materials' },
   { label: 'AI Tutor',  route: '/ai-tutor' },
 ];
 
