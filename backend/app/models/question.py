@@ -41,6 +41,8 @@ class GeneratedQuestion(SQLModel, table=True):
     explanation: Optional[str] = None
     options: Optional[str] = None  # JSON list (MC only)
     difficulty: Difficulty = Field(default=Difficulty.MEDIUM)
+    unit: Optional[str] = Field(default=None, index=True)   #unit name
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class UserAttempt(SQLModel, table=True):
