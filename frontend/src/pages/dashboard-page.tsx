@@ -1,34 +1,33 @@
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
 import ProcessingStatusBadge from '../components/ProcessingStatusBadge';
-import type { ProcessingStatus } from '../services/content-service';
 import FileUpload from '../components/FileUpload';
+import { useCourses } from '../hooks/useCourses';
+import { getCourseMaterials, Course, CourseMaterial } from '../services/course-service';
 
-// ─── Static demo data ────────────────────────────────────────────────────────
+// ─── Constants ───────────────────────────────────────────────────────────────
 
-const CLASSES = [
-  { code: 'COMP2123', name: 'Data Structures & Algorithms', color: '#023e8a', next: 'Tue 10:00', dueSoon: 'Assignment 2 — Fri' },
-  { code: 'INFO1113', name: 'Object-Oriented Programming',  color: '#0099B8', next: 'Wed 14:00', dueSoon: 'Quiz 4 — Thu' },
-  { code: 'ECON1001', name: 'Introductory Microeconomics', color: '#7C3AED', next: 'Mon 09:00', dueSoon: null },
-  { code: 'STAT2011', name: 'Probability & Estimation',    color: '#D97706', next: 'Thu 11:00', dueSoon: 'Lab report — Sun' },
-  { code: 'PHIL1012', name: 'Introductory Logic',          color: '#059669', next: 'Fri 13:00', dueSoon: null },
-];
+const CLASS_COLORS = ['#023e8a', '#0099B8', '#7C3AED', '#D97706', '#059669', '#DC2626', '#64748b'];
 
-const MATERIALS: { id: number; title: string; cls: string; type: string; status: ProcessingStatus; time: string; errorMessage?: string }[] = [
-  { id: 1, title: 'Week 9 — Graph Algorithms',            cls: 'COMP2123', type: 'PPTX', status: 'completed',  time: '2h ago' },
-  { id: 2, title: 'Lecture Recording — Dijkstra',         cls: 'COMP2123', type: 'MP4',  status: 'processing', time: 'just now' },
-  { id: 3, title: 'Ch. 7 — Consumer Theory',              cls: 'ECON1001', type: 'PDF',  status: 'completed',  time: 'yesterday' },
-  { id: 4, title: 'Tute 5 answers',                       cls: 'STAT2011', type: 'PDF',  status: 'failed',     time: '5m ago', errorMessage: 'Could not extract text — file may be scanned or password-protected.' },
-];
-
-const FILE_TYPE_COLORS: Record<string, string> = {
-  PDF:  'bg-red-100 text-red-700',
-  PPTX: 'bg-orange-100 text-orange-700',
-  MP4:  'bg-purple-100 text-purple-700',
-  MP3:  'bg-blue-100 text-blue-700',
-  DOCX: 'bg-sky-100 text-sky-700',
+const FILE_TYPE_DISPLAY: Record<string, { label: string; className: string }> = {
+  pdf:               { label: 'PDF',  className: 'bg-red-100 text-red-700' },
+  slides:            { label: 'PPTX', className: 'bg-orange-100 text-orange-700' },
+  lecture_recording: { label: 'MP4',  className: 'bg-purple-100 text-purple-700' },
+  tutorial:          { label: 'PDF',  className: 'bg-sky-100 text-sky-700' },
+  worksheet:         { label: 'PDF',  className: 'bg-gray-100 text-gray-600' },
 };
+
+function timeAgo(iso: string): string {
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 48) return 'yesterday';
+  return `${Math.floor(hrs / 24)}d ago`;
+}
 
 const STREAK_DATA = [true, true, true, true, true, false, false];
 
@@ -73,7 +72,7 @@ function IconSettings() { return <svg className="w-4 h-4" fill="none" viewBox="0
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
 
-function Sidebar() {
+function Sidebar({ courses, isLoading, onSelect }: { courses: Course[]; isLoading: boolean; onSelect: (id: number) => void }) {
   return (
     <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white">
       <div className="p-4">
@@ -85,27 +84,30 @@ function Sidebar() {
           </button>
         </div>
         <div className="space-y-1.5">
-          {CLASSES.map(c => (
-            <button
-              key={c.code}
-              className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 text-left group transition-colors"
-            >
-              <span className="w-1 flex-shrink-0" style={{ background: c.color }} />
-              <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
-                  <span className="text-[10px] text-gray-400 flex-shrink-0">{c.next}</span>
-                </div>
-                <p className="text-xs text-gray-500 truncate">{c.name}</p>
-                {c.dueSoon && (
-                  <p className="text-[11px] mt-1 inline-flex items-center gap-1 font-medium" style={{ color: c.color }}>
-                    <span className="w-1 h-1 rounded-full" style={{ background: c.color }} />
-                    {c.dueSoon}
-                  </p>
-                )}
-              </div>
-            </button>
-          ))}
+          {isLoading ? (
+            Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-14 rounded-lg bg-gray-100 animate-pulse" />
+            ))
+          ) : courses.length === 0 ? (
+            <p className="text-xs text-gray-400 px-2 py-3">No classes yet</p>
+          ) : (
+            courses.map((c, i) => {
+              const color = CLASS_COLORS[i % CLASS_COLORS.length];
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => onSelect(c.id)}
+                  className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 text-left group transition-colors"
+                >
+                  <span className="w-1 flex-shrink-0" style={{ background: color }} />
+                  <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
+                    <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
+                    <p className="text-xs text-gray-500 truncate">{c.name}</p>
+                  </div>
+                </button>
+              );
+            })
+          )}
         </div>
 
         {/* Past semester */}
@@ -191,13 +193,22 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const firstName = user?.name?.split(' ')[0] ?? 'there';
   const streakCount = STREAK_DATA.filter(Boolean).length;
+  const { courses, isLoading: coursesLoading } = useCourses();
+  const [materials, setMaterials] = useState<CourseMaterial[]>([]);
+  const [ctaInput, setCtaInput] = useState('');
+
+  useEffect(() => {
+    if (courses.length > 0) {
+      getCourseMaterials(courses[0].id).then(setMaterials).catch(() => {});
+    }
+  }, [courses]);
 
   return (
     <div className="min-h-screen text-gray-900" style={{ backgroundColor: '#f8f9fa' }}>
       <AppTopBar activePage="Dashboard" />
 
       <div className="flex">
-        <Sidebar />
+        <Sidebar courses={courses} isLoading={coursesLoading} onSelect={(id) => navigate('/classes', { state: { courseId: id } })} />
 
         <main className="flex-1 p-8 min-w-0">
 
@@ -302,25 +313,32 @@ export default function DashboardPage() {
 
               {/* Material cards */}
               <div className="mt-4 grid grid-cols-2 gap-3">
-                {MATERIALS.map(m => (
-                  <div key={m.id} className="card-hover bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-gray-900 text-sm truncate">{m.title}</p>
-                        <p className="text-xs text-gray-400 mt-0.5">Updated {m.time}</p>
+                {materials.length === 0 ? (
+                  <p className="col-span-2 text-xs text-gray-400 text-center py-4">No uploads yet</p>
+                ) : (
+                  materials.map(m => {
+                    const ft = FILE_TYPE_DISPLAY[m.file_type] ?? { label: m.file_type.toUpperCase(), className: 'bg-gray-100 text-gray-600' };
+                    return (
+                      <div key={m.id} className="card-hover bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+                        <div className="flex items-start justify-between gap-3 mb-3">
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-gray-900 text-sm truncate">{m.title}</p>
+                            <p className="text-xs text-gray-400 mt-0.5">Updated {timeAgo(m.created_at)}</p>
+                          </div>
+                          <span className={`flex-shrink-0 text-xs font-bold px-2 py-0.5 rounded-md ${ft.className}`}>
+                            {ft.label}
+                          </span>
+                        </div>
+                        <ProcessingStatusBadge status={m.processing_status} size="lg" />
+                        {m.processing_status === 'failed' && m.error_message && (
+                          <p className="mt-3 text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+                            {m.error_message}
+                          </p>
+                        )}
                       </div>
-                      <span className={`flex-shrink-0 text-xs font-bold px-2 py-0.5 rounded-md ${FILE_TYPE_COLORS[m.type] ?? 'bg-gray-100 text-gray-600'}`}>
-                        {m.type}
-                      </span>
-                    </div>
-                    <ProcessingStatusBadge status={m.status} size="lg" />
-                    {m.status === 'failed' && m.errorMessage && (
-                      <p className="mt-3 text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
-                        {m.errorMessage}
-                      </p>
-                    )}
-                  </div>
-                ))}
+                    );
+                  })
+                )}
               </div>
             </div>
 
@@ -363,11 +381,25 @@ export default function DashboardPage() {
 
                   <div className="flex items-center gap-2 bg-white rounded-xl p-1 pr-1">
                     <input
+                      value={ctaInput}
+                      onChange={e => setCtaInput(e.target.value)}
+                      onClick={e => e.stopPropagation()}
+                      onKeyDown={e => {
+                        e.stopPropagation();
+                        if (e.key === 'Enter' && ctaInput.trim()) {
+                          navigate('/ai-tutor', { state: { prompt: ctaInput.trim() } });
+                        }
+                      }}
                       placeholder="Ask anything about your classes…"
                       className="flex-1 bg-transparent text-xs text-gray-900 placeholder-gray-400 px-2 py-1.5 focus:outline-none"
-                      readOnly
                     />
-                    <button className="bg-[#023e8a] hover:bg-[#03045E] text-white w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors">
+                    <button
+                      onClick={e => {
+                        e.stopPropagation();
+                        if (ctaInput.trim()) navigate('/ai-tutor', { state: { prompt: ctaInput.trim() } });
+                      }}
+                      className="bg-[#023e8a] hover:bg-[#03045E] text-white w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors"
+                    >
                       <IconSend />
                     </button>
                   </div>
