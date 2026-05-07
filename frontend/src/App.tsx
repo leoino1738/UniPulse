@@ -11,6 +11,8 @@ import SettingsPage from './pages/settings-page';
 import ClassesPage from './pages/classes-page';
 import CalendarPage from './pages/calendar-page';
 import AuthCallbackPage from './pages/auth-callback-page';
+import MathTestPage from './pages/math-test-page';
+
 
 export default function App() {
   return (
@@ -20,6 +22,8 @@ export default function App() {
         <Routes>
           {/* Public landing page */}
           <Route path="/" element={<LandingPage />} />
+          
+          <Route path="/math-test" element={<MathTestPage />} />
 
           {/* Public pricing page */}
           <Route path="/pricing" element={<PricingPage />} />
@@ -70,6 +74,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          
           <Route
             path="/settings"
             element={
