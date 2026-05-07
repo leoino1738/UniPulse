@@ -1,6 +1,9 @@
 from typing import Annotated
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import RedirectResponse
+from authlib.integrations.httpx_client import AsyncOAuth2Client
 from sqlmodel import Session
 
 from config import settings
@@ -16,20 +19,22 @@ from services.auth_service import AuthService
 
 router = APIRouter()
 
-# Cookie settings — secure=True in production (HTTPS only)
 COOKIE_SECURE = settings.APP_ENV != "development"
 COOKIE_SAMESITE = "lax"
 
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
+
 
 def _set_auth_cookies(response: Response, tokens: TokenPair) -> None:
-    """Set access and refresh tokens as httpOnly cookies."""
     response.set_cookie(
         key="access_token",
         value=tokens.access_token,
-        httponly=True,  # JS can't read — prevents XSS token theft
+        httponly=True,
         secure=COOKIE_SECURE,
         samesite=COOKIE_SAMESITE,
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,  # seconds
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         path="/",
     )
     response.set_cookie(
@@ -38,20 +43,17 @@ def _set_auth_cookies(response: Response, tokens: TokenPair) -> None:
         httponly=True,
         secure=COOKIE_SECURE,
         samesite=COOKIE_SAMESITE,
-        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,  # seconds
-        path="/api/auth",  # only sent to auth endpoints
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        path="/api/auth",
     )
 
 
 def _clear_auth_cookies(response: Response) -> None:
-    """Remove auth cookies on logout."""
     response.delete_cookie(key="access_token", path="/")
     response.delete_cookie(key="refresh_token", path="/api/auth")
 
 
-@router.post(
-    "/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED
-)
+@router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 async def register(
     request: RegisterRequest,
     response: Response,
@@ -127,6 +129,70 @@ async def refresh_token(
             role=user.role.value,
         ),
     )
+
+
+@router.get("/google")
+async def google_login():
+    """Redirect user to Google OAuth consent screen."""
+    client = AsyncOAuth2Client(
+        client_id=settings.GOOGLE_CLIENT_ID,
+        redirect_uri=settings.GOOGLE_REDIRECT_URI,
+        scope="openid email profile",
+    )
+    uri, _ = client.create_authorization_url(GOOGLE_AUTH_URL)
+    return RedirectResponse(uri)
+
+
+@router.get("/google/callback")
+async def google_callback(
+    code: str,
+    response: Response,
+    db: Annotated[Session, Depends(get_session)],
+):
+    """Handle Google OAuth callback, create/login user, redirect to frontend."""
+    client = AsyncOAuth2Client(
+        client_id=settings.GOOGLE_CLIENT_ID,
+        client_secret=settings.GOOGLE_CLIENT_SECRET,
+        redirect_uri=settings.GOOGLE_REDIRECT_URI,
+    )
+
+    token = await client.fetch_token(GOOGLE_TOKEN_URL, code=code)
+
+    userinfo_response = await client.get(GOOGLE_USERINFO_URL)
+    userinfo = userinfo_response.json()
+
+    email = userinfo.get("email")
+    name = userinfo.get("name", email)
+
+    if not email:
+        raise HTTPException(status_code=400, detail="Could not retrieve email from Google")
+
+    user, tokens = AuthService(db).find_or_create_oauth_user(
+        email=email,
+        name=name,
+        provider="google",
+    )
+
+    redirect = RedirectResponse(f"{settings.FRONTEND_URL}/auth/callback", status_code=302)
+    redirect.set_cookie(
+        key="access_token",
+        value=tokens.access_token,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        path="/",
+    )
+    redirect.set_cookie(
+        key="refresh_token",
+        value=tokens.refresh_token,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        path="/api/auth",
+    )
+    return redirect
 
 
 @router.post("/logout")

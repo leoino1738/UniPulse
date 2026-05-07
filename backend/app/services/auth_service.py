@@ -15,6 +15,26 @@ from schemas.auth_schemas import LoginRequest, RegisterRequest, TokenPair
 class AuthService:
     def __init__(self, db: Session):
         self.db = db
+    
+    def find_or_create_oauth_user(self, email: str, name: str, provider: str) -> tuple[User, TokenPair]:
+        """Find existing user or create new one from OAuth provider."""
+        user = self.db.exec(select(User).where(User.email == email)).first()
+
+        if not user:
+            user = User(
+                email=email,
+                name=name,
+                password_hash="oauth",
+            )
+            self.db.add(user)
+            self.db.commit()
+            self.db.refresh(user)
+
+        tokens = TokenPair(
+            access_token=self._create_access_token(user.id),
+            refresh_token=self._create_refresh_token(user.id),
+        )
+        return user, tokens
 
     def register(self, request: RegisterRequest) -> tuple[User, TokenPair]:
         """Register a new user and return user + token pair."""
@@ -134,3 +154,4 @@ def get_current_user(
             detail="User not found",
         )
     return user
+
