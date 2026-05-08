@@ -14,7 +14,7 @@ import AuthCallbackPage from './pages/auth-callback-page';
 import MathTestPage from './pages/math-test-page';
 import LibraryPage from './pages/library-page';
 import MarkAssignmentsPage from './pages/mark-assignments-page';
-
+import QuizzesPage from './pages/quizzes-page';
 
 export default function App() {
   return (
@@ -99,6 +99,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MarkAssignmentsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/quizzes"
+            element={
+              <ProtectedRoute>
+                <QuizzesPage />
               </ProtectedRoute>
             }
           />
