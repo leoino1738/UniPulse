@@ -10,6 +10,9 @@ import AITutorPage from './pages/ai-tutor-page';
 import SettingsPage from './pages/settings-page';
 import ClassesPage from './pages/classes-page';
 import CalendarPage from './pages/calendar-page';
+import AuthCallbackPage from './pages/auth-callback-page';
+import MathTestPage from './pages/math-test-page';
+
 
 export default function App() {
   return (
@@ -19,12 +22,16 @@ export default function App() {
         <Routes>
           {/* Public landing page */}
           <Route path="/" element={<LandingPage />} />
+          
+          <Route path="/math-test" element={<MathTestPage />} />
 
           {/* Public pricing page */}
           <Route path="/pricing" element={<PricingPage />} />
 
           {/* Public — auth page handles login and register in a single toggling form */}
+          {/* Public — auth page handles login and register in a single toggling form */}
           <Route path="/auth" element={<AuthPage />} />
+          <Route path="/auth/callback" element={<AuthCallbackPage />} />
 
           {/* Protected — requires a valid session */}
           <Route
@@ -67,6 +74,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          
           <Route
             path="/settings"
             element={

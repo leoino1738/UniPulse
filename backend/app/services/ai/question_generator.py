@@ -1,9 +1,9 @@
 import logging
-from typing import Literal
 from typing import Literal, List, Optional
 from pydantic import BaseModel
 from services.ai.ai_config import MODELS
 from services.ai.base_ai_service import call_ai, load_prompt
+from services.ai.cache import get_cached_questions, make_cache_key, set_cached_questions
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +24,9 @@ def generate_questions(
     content: str,
     count: int = 5,
     difficulty: Literal["easy", "medium", "hard"] = "medium",
-    question_types: Optional[List[str]] = None,) -> List[AIQuestion]:
+    question_types: Optional[List[str]] = None,
+    material_id: Optional[int] = None,
+) -> List[AIQuestion]:
 
     """
     Generate practice questions from extracted course content.
@@ -40,6 +42,12 @@ def generate_questions(
     """
     if question_types is None:
         question_types = ["multiple_choice", "short_answer"]
+
+    if material_id is not None:
+        cache_key = make_cache_key(material_id, count, difficulty, question_types)
+        cached = get_cached_questions(cache_key)
+        if cached is not None:
+            return [AIQuestion(**q) for q in cached]
 
     types_str = " and ".join(question_types)
 
@@ -63,4 +71,8 @@ Content:
     )
 
     logger.info(f"Generated {len(result.questions)} questions at {difficulty} difficulty")
+
+    if material_id is not None:
+        set_cached_questions(cache_key, [q.model_dump() for q in result.questions])
+
     return result.questions
