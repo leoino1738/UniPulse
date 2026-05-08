@@ -1,16 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AppTopBar from '../components/AppTopBar';
+import { useCourses } from '../hooks/useCourses';
 
 // ─── Static demo data ────────────────────────────────────────────────────────
-
-const CLASSES = [
-  { code: 'COMP2123', name: 'Data Structures & Algorithms', color: '#023e8a', next: 'Tue 10:00', dueSoon: 'Assignment 2 — Fri' },
-  { code: 'INFO1113', name: 'Object-Oriented Programming',  color: '#0099B8', next: 'Wed 14:00', dueSoon: 'Quiz 4 — Thu' },
-  { code: 'ECON1001', name: 'Introductory Microeconomics',  color: '#7C3AED', next: 'Mon 09:00', dueSoon: null },
-  { code: 'STAT2011', name: 'Probability & Estimation',     color: '#D97706', next: 'Thu 11:00', dueSoon: 'Lab report — Sun' },
-  { code: 'PHIL1012', name: 'Introductory Logic',           color: '#059669', next: 'Fri 13:00', dueSoon: null },
-];
 
 type Difficulty = 'easy' | 'med' | 'hard';
 
@@ -68,7 +61,11 @@ function IconCheckLg()     { return <svg className="w-7 h-7" viewBox="0 0 24 24"
 
 // ─── Sidebar (matches dashboard) ─────────────────────────────────────────────
 
+const CLASS_COLORS = ['#023e8a', '#0099B8', '#7C3AED', '#D97706', '#059669', '#DC2626', '#0891B2'];
+
 function Sidebar() {
+  const { courses } = useCourses();
+
   return (
     <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white">
       <div className="p-4">
@@ -79,24 +76,21 @@ function Sidebar() {
           </button>
         </div>
         <div className="space-y-1.5">
-          {CLASSES.map(c => (
-            <button key={c.code} className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 text-left transition-colors">
-              <span className="w-1 flex-shrink-0" style={{ background: c.color }} />
-              <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
-                <div className="flex items-baseline justify-between gap-2">
+          {courses.length === 0 && (
+            <p className="text-xs text-gray-400 px-2 py-1">No classes yet</p>
+          )}
+          {courses.map((c, i) => {
+            const color = CLASS_COLORS[i % CLASS_COLORS.length];
+            return (
+              <button key={c.id} className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 text-left transition-colors">
+                <span className="w-1 flex-shrink-0" style={{ background: color }} />
+                <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
                   <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
-                  <span className="text-[10px] text-gray-400 flex-shrink-0">{c.next}</span>
+                  <p className="text-xs text-gray-500 truncate">{c.name}</p>
                 </div>
-                <p className="text-xs text-gray-500 truncate">{c.name}</p>
-                {c.dueSoon && (
-                  <p className="text-[11px] mt-1 inline-flex items-center gap-1 font-medium" style={{ color: c.color }}>
-                    <span className="w-1 h-1 rounded-full" style={{ background: c.color }} />
-                    {c.dueSoon}
-                  </p>
-                )}
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
 
         <button className="mt-4 w-full flex items-center justify-between px-2 py-2 text-xs font-semibold tracking-widest text-gray-400 uppercase hover:text-gray-600">
@@ -156,6 +150,7 @@ function FilterGroup({ label, options, value, onChange }: { label: string; optio
 
 export default function QuizzesPage() {
   const navigate = useNavigate();
+  const { courses } = useCourses();
   const [classFilter, setClassFilter] = useState<string[]>(['all']);
   const [typeFilter, setTypeFilter] = useState<string[]>(['all']);
   const [statusFilter, setStatusFilter] = useState<string[]>(['all']);
@@ -219,7 +214,7 @@ export default function QuizzesPage() {
                   onChange={setClassFilter}
                   options={[
                     { value: 'all', label: 'All' },
-                    ...CLASSES.map(c => ({ value: c.code, label: c.code, dot: c.color })),
+                    ...courses.map((c, i) => ({ value: c.code, label: c.code, dot: CLASS_COLORS[i % CLASS_COLORS.length] })),
                   ]}
                 />
                 <FilterGroup
@@ -508,7 +503,7 @@ export default function QuizzesPage() {
                 <div className="flex flex-col gap-2">
                   <span className="text-[10px] font-bold tracking-widest text-gray-400 uppercase">Class</span>
                   <select className="h-10 border border-gray-200 rounded-lg px-3 text-sm focus:border-[#023e8a] focus:ring-2 focus:ring-[#023e8a]/10 outline-none">
-                    {CLASSES.map(c => <option key={c.code}>{c.code} — {c.name}</option>)}
+                    {courses.map(c => <option key={c.id}>{c.code} — {c.name}</option>)}
                   </select>
                 </div>
                 <div className="flex flex-col gap-2">
