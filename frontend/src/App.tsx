@@ -10,6 +10,7 @@ import AITutorPage from './pages/ai-tutor-page';
 import SettingsPage from './pages/settings-page';
 import ClassesPage from './pages/classes-page';
 import CalendarPage from './pages/calendar-page';
+import QuizzesPage from './pages/quizzes-page';
 
 export default function App() {
   return (
@@ -72,6 +73,15 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <SettingsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/quizzes"
+            element={
+              <ProtectedRoute>
+                <QuizzesPage />
               </ProtectedRoute>
             }
           />
