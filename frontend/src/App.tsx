@@ -15,6 +15,7 @@ import MathTestPage from './pages/math-test-page';
 import LibraryPage from './pages/library-page';
 import MarkAssignmentsPage from './pages/mark-assignments-page';
 import QuizzesPage from './pages/quizzes-page';
+import PracticeQuestionsPage from './pages/practice-questions-page';
 
 export default function App() {
   return (
@@ -107,6 +108,15 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <QuizzesPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/practice"
+            element={
+              <ProtectedRoute>
+                <PracticeQuestionsPage />
               </ProtectedRoute>
             }
           />

@@ -188,11 +188,9 @@ export default function QuizzesPage() {
           <div className="flex items-center justify-between flex-wrap gap-5 mb-5">
             <div>
               <h1 className="text-3xl font-extrabold tracking-tight">Quizzes</h1>
-              {!showEmpty && (
-                <p className="text-sm text-gray-500 mt-1.5">
-                  Upload your lecture slides or notes and the AI Tutor will generate a practice quiz · 12 completed this month
-                </p>
-              )}
+              <p className="text-sm text-gray-500 mt-1.5">
+                Upload your lecture slides or notes and the AI Tutor will generate a practice quiz · 12 completed this month
+              </p>
             </div>
             {!showEmpty && (
               <button
