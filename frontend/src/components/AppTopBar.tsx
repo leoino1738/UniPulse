@@ -2,13 +2,15 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 interface Props {
-  activePage?: 'Dashboard' | 'Classes' | 'AI Tutor' | 'Settings' | 'Calendar';
+  activePage?: 'Dashboard' | 'Classes' | 'AI Tutor' | 'Settings' | 'Calendar' | 'Library' | 'Mark';
 }
 
 const TABS: { label: string; route: string }[] = [
   { label: 'Dashboard', route: '/dashboard' },
   { label: 'Classes',   route: '/classes' },
+  { label: 'Library',   route: '/library' },
   { label: 'AI Tutor',  route: '/ai-tutor' },
+  { label: 'Mark',      route: '/mark-assignments' },
 ];
 
 function getInitials(name: string): string {
