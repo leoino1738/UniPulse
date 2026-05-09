@@ -2,41 +2,15 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
 import ProcessingStatusBadge from '../components/ProcessingStatusBadge';
-import type { ProcessingStatus } from '../services/content-service';
 import FileUpload from '../components/FileUpload';
+import { useState, useEffect, useMemo } from 'react';
+import { useCourses, useCourseMaterials, useCalendarEvents } from '../hooks/useCourses';
+import { createCourse, getCourseMaterials } from '../services/course-service';
+import type { Course } from '../services/course-service';
 
 // ─── Static demo data ────────────────────────────────────────────────────────
 
-const CLASSES = [
-  { code: 'COMP2123', name: 'Data Structures & Algorithms', color: '#023e8a', next: 'Tue 10:00', dueSoon: 'Assignment 2 — Fri' },
-  { code: 'INFO1113', name: 'Object-Oriented Programming',  color: '#0099B8', next: 'Wed 14:00', dueSoon: 'Quiz 4 — Thu' },
-  { code: 'ECON1001', name: 'Introductory Microeconomics', color: '#7C3AED', next: 'Mon 09:00', dueSoon: null },
-  { code: 'STAT2011', name: 'Probability & Estimation',    color: '#D97706', next: 'Thu 11:00', dueSoon: 'Lab report — Sun' },
-  { code: 'PHIL1012', name: 'Introductory Logic',          color: '#059669', next: 'Fri 13:00', dueSoon: null },
-];
-
-const MATERIALS: { id: number; title: string; cls: string; type: string; status: ProcessingStatus; time: string; errorMessage?: string }[] = [
-  { id: 1, title: 'Week 9 — Graph Algorithms',            cls: 'COMP2123', type: 'PPTX', status: 'completed',  time: '2h ago' },
-  { id: 2, title: 'Lecture Recording — Dijkstra',         cls: 'COMP2123', type: 'MP4',  status: 'processing', time: 'just now' },
-  { id: 3, title: 'Ch. 7 — Consumer Theory',              cls: 'ECON1001', type: 'PDF',  status: 'completed',  time: 'yesterday' },
-  { id: 4, title: 'Tute 5 answers',                       cls: 'STAT2011', type: 'PDF',  status: 'failed',     time: '5m ago', errorMessage: 'Could not extract text — file may be scanned or password-protected.' },
-];
-
-const FILE_TYPE_COLORS: Record<string, string> = {
-  PDF:  'bg-red-100 text-red-700',
-  PPTX: 'bg-orange-100 text-orange-700',
-  MP4:  'bg-purple-100 text-purple-700',
-  MP3:  'bg-blue-100 text-blue-700',
-  DOCX: 'bg-sky-100 text-sky-700',
-};
-
 const STREAK_DATA = [true, true, true, true, true, false, false];
-
-const DEADLINES = [
-  { when: 'Fri 18', month: 'APR', title: 'DSA Assignment 2', cls: 'COMP2123', color: '#023e8a', days: 2 },
-  { when: 'Sun 20', month: 'APR', title: 'STAT Lab Report',  cls: 'STAT2011', color: '#D97706', days: 4 },
-  { when: 'Thu 24', month: 'APR', title: 'OOP Quiz 4',       cls: 'INFO1113', color: '#0099B8', days: 8 },
-];
 
 const WEAK_TOPICS = [
   { topic: 'Recurrence relations',          cls: 'COMP2123', color: '#023e8a', accuracy: 42 },
@@ -54,6 +28,22 @@ const GOALS = [
   { done: false, text: 'STAT probability practice',cls: 'STAT2011', color: '#D97706' },
 ];
 
+const FILE_TYPE_COLORS: Record<string, string> = {
+  pdf:               'bg-red-100 text-red-700',
+  pptx:              'bg-orange-100 text-orange-700',
+  lecture_recording: 'bg-purple-100 text-purple-700',
+};
+
+const EVENT_TYPE_COLORS: Record<string, string> = {
+  assignment: '#023e8a',
+  quiz:       '#0099B8',
+  lecture:    '#7C3AED',
+  study:      '#059669',
+  other:      '#D97706',
+};
+
+const COURSE_COLORS = ['#023e8a', '#0099B8', '#7C3AED', '#D97706', '#059669', '#DC2626', '#0891B2'];
+
 // ─── SVG icons ───────────────────────────────────────────────────────────────
 
 function IconUpload() { return <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>; }
@@ -65,7 +55,6 @@ function IconChart()  { return <svg className="w-5 h-5" fill="none" viewBox="0 0
 function IconTarget() { return <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.5" fill="currentColor" /></svg>; }
 function IconCheck()  { return <svg className="w-2.5 h-2.5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414L8.414 15l-4.121-4.121a1 1 0 011.414-1.414L8.414 12.172l6.879-6.879a1 1 0 011.414 0z" clipRule="evenodd" /></svg>; }
 function IconPlus()   { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>; }
-function IconChevronDown() { return <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>; }
 function IconSparkle() { return <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.5 5.5L19 9l-5.5 1.5L12 16l-1.5-5.5L5 9l5.5-1.5L12 2zm7 11l.8 2.7L22 16l-2.2.3L19 19l-.8-2.7L16 16l2.2-.3L19 13zM5 14l.6 2 2 .6-2 .6L5 19l-.6-1.8-2-.6 2-.6L5 14z" /></svg>; }
 function IconSend()   { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" /></svg>; }
 function IconCalendar() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>; }
@@ -73,48 +62,125 @@ function IconSettings() { return <svg className="w-4 h-4" fill="none" viewBox="0
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
 
-function Sidebar() {
+function Sidebar({
+  courses,
+  selectedCourseId,
+  onSelectCourse,
+  onCourseCreated,
+  events,
+}: {
+  courses: Course[];
+  selectedCourseId: number | null;
+  onSelectCourse: (id: number) => void;
+  onCourseCreated: (course: Course) => void;
+  events: ReturnType<typeof useCalendarEvents>['events'];
+}) {
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ name: '', code: '', university: 'RMIT', semester: '' });
+  const [submitting, setSubmitting] = useState(false);
+
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+
+  const nextEventByCourse = useMemo(() => {
+    const map: Record<number, { title: string; date: Date; color: string }> = {};
+    events.forEach(ev => {
+      const d = new Date(ev.date);
+      if (!ev.course_id || d < now) return;
+      if (!map[ev.course_id] || d < map[ev.course_id].date) {
+        map[ev.course_id] = {
+          title: ev.title,
+          date: d,
+          color: EVENT_TYPE_COLORS[ev.event_type] ?? '#6B7280',
+        };
+      }
+    });
+    return map;
+  }, [events]);
+
+  function formatDueLabel(date: Date): string {
+    const diff = Math.ceil((date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    if (diff === 0) return 'Today';
+    if (diff === 1) return 'Tomorrow';
+    if (diff <= 6) return days[date.getDay()];
+    return date.toLocaleDateString('default', { month: 'short', day: 'numeric' });
+  }
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const course = await createCourse(form);
+      onCourseCreated(course);
+      setShowForm(false);
+      setForm({ name: '', code: '', university: 'RMIT', semester: '' });
+    } catch {
+      // ignore
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white">
       <div className="p-4">
-        {/* Current classes */}
         <div className="flex items-center justify-between mb-3">
           <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">My Classes</p>
-          <button className="text-[#023e8a] hover:bg-[#023e8a]/10 px-2 py-1 rounded text-xs font-semibold flex items-center gap-1">
+          <button onClick={() => setShowForm(v => !v)}
+            className="text-[#023e8a] hover:bg-[#023e8a]/10 px-2 py-1 rounded text-xs font-semibold flex items-center gap-1">
             <IconPlus /> Add
           </button>
         </div>
-        <div className="space-y-1.5">
-          {CLASSES.map(c => (
-            <button
-              key={c.code}
-              className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 text-left group transition-colors"
-            >
-              <span className="w-1 flex-shrink-0" style={{ background: c.color }} />
-              <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
-                  <span className="text-[10px] text-gray-400 flex-shrink-0">{c.next}</span>
-                </div>
-                <p className="text-xs text-gray-500 truncate">{c.name}</p>
-                {c.dueSoon && (
-                  <p className="text-[11px] mt-1 inline-flex items-center gap-1 font-medium" style={{ color: c.color }}>
-                    <span className="w-1 h-1 rounded-full" style={{ background: c.color }} />
-                    {c.dueSoon}
-                  </p>
-                )}
-              </div>
+
+        {showForm && (
+          <form onSubmit={handleCreate} className="mb-3 space-y-2 bg-gray-50 rounded-lg p-3">
+            <input required placeholder="Course code e.g. COMP2123" value={form.code}
+              onChange={e => setForm(f => ({ ...f, code: e.target.value }))}
+              className="w-full text-xs border border-gray-200 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#023e8a]" />
+            <input required placeholder="Course name" value={form.name}
+              onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+              className="w-full text-xs border border-gray-200 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#023e8a]" />
+            <input required placeholder="Semester e.g. 1" value={form.semester}
+              onChange={e => setForm(f => ({ ...f, semester: e.target.value }))}
+              className="w-full text-xs border border-gray-200 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#023e8a]" />
+            <button type="submit" disabled={submitting}
+              className="w-full text-xs bg-[#023e8a] text-white rounded py-1.5 font-semibold disabled:opacity-50">
+              {submitting ? 'Creating...' : 'Create Course'}
             </button>
-          ))}
+          </form>
+        )}
+
+        <div className="space-y-1.5">
+          {courses.length === 0 && (
+            <p className="text-xs text-gray-400 px-2 py-4 text-center">No courses yet. Add one above.</p>
+          )}
+          {courses.map((c, idx) => {
+            const color = COURSE_COLORS[idx % COURSE_COLORS.length];
+            const next = nextEventByCourse[c.id];
+            return (
+              <button key={c.id} onClick={() => onSelectCourse(c.id)}
+                className={`w-full flex items-stretch rounded-lg overflow-hidden text-left transition-colors ${selectedCourseId === c.id ? 'bg-[#023e8a]/10' : 'hover:bg-gray-50'}`}>
+                <span className="w-1 flex-shrink-0" style={{ background: color }} />
+                <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
+                  </div>
+                  <p className="text-xs text-gray-500 truncate">{c.name}</p>
+                  {next ? (
+                    <p className="text-[11px] mt-1 inline-flex items-center gap-1 font-medium" style={{ color: next.color }}>
+                      <span className="w-1 h-1 rounded-full" style={{ background: next.color }} />
+                      {next.title} — {formatDueLabel(next.date)}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-gray-400 truncate">Semester {c.semester}</p>
+                  )}
+                </div>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Past semester */}
-        <button className="mt-4 w-full flex items-center justify-between px-2 py-2 text-xs font-semibold tracking-widest text-gray-400 uppercase hover:text-gray-600">
-          <span>Semester 1 · 2025</span>
-          <IconChevronDown />
-        </button>
-
-        {/* Bottom links */}
         <div className="mt-4 pt-4 border-t border-gray-100 space-y-1">
           <Link to="/calendar" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm cursor-pointer">
             <IconCalendar /> Calendar
@@ -177,8 +243,7 @@ function ScoreTrendCard() {
         )}
       </svg>
       <div className="flex justify-between text-[10px] text-gray-400 font-medium mt-1">
-        <span>8 wks ago</span>
-        <span>this week</span>
+        <span>8 wks ago</span><span>this week</span>
       </div>
     </div>
   );
@@ -191,26 +256,51 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const firstName = user?.name?.split(' ')[0] ?? 'there';
   const streakCount = STREAK_DATA.filter(Boolean).length;
+  const { courses, setCourses } = useCourses();
+  const { events } = useCalendarEvents();
+  const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
+  const { materials, setMaterials } = useCourseMaterials(selectedCourseId);
+
+  useEffect(() => {
+    if (courses.length > 0 && !selectedCourseId) {
+      setSelectedCourseId(courses[0].id);
+    }
+  }, [courses]);
+
+  // Real upcoming deadlines from calendar
+  const upcomingDeadlines = useMemo(() => {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return [...events]
+      .filter(ev => new Date(ev.date) >= today)
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .slice(0, 3);
+  }, [events]);
 
   return (
     <div className="min-h-screen text-gray-900" style={{ backgroundColor: '#f8f9fa' }}>
       <AppTopBar activePage="Dashboard" />
 
       <div className="flex">
-        <Sidebar />
+        <Sidebar
+          courses={courses}
+          selectedCourseId={selectedCourseId}
+          onSelectCourse={setSelectedCourseId}
+          onCourseCreated={(course) => {
+            setCourses(prev => [...prev, course]);
+            setSelectedCourseId(course.id);
+          }}
+          events={events}
+        />
 
         <main className="flex-1 p-8 min-w-0">
 
           {/* ── Hero greeting card ─────────────────────────────────── */}
-          <section
-            className="rounded-3xl p-7 mb-6 text-white relative overflow-hidden"
-            style={{ background: 'linear-gradient(135deg, #03045E 0%, #023e8a 55%, #006AA3 100%)' }}
-          >
+          <section className="rounded-3xl p-7 mb-6 text-white relative overflow-hidden"
+            style={{ background: 'linear-gradient(135deg, #03045E 0%, #023e8a 55%, #006AA3 100%)' }}>
             <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full opacity-20"
               style={{ background: 'radial-gradient(circle, #A5E6F3, transparent 70%)' }} />
             <div className="absolute right-20 bottom-4 w-32 h-32 rounded-full opacity-10"
               style={{ background: 'radial-gradient(circle, #fff, transparent 70%)' }} />
-
             <div className="relative flex items-center justify-between gap-6">
               <div>
                 <p className="text-xs font-semibold tracking-widest opacity-70 uppercase mb-2">
@@ -222,16 +312,15 @@ export default function DashboardPage() {
                 <p className="text-sm opacity-80 mt-2 max-w-md">
                   You've completed 3 of 5 study goals this week. 2 hours of focused study today will push you past your weekly target.
                 </p>
-
                 <div className="flex items-center gap-5 mt-5">
                   <div>
                     <p className="text-[10px] font-semibold tracking-widest opacity-60 uppercase">Today</p>
-                    <p className="text-xl font-extrabold mt-0.5">2 classes</p>
+                    <p className="text-xl font-extrabold mt-0.5">{courses.length} classes</p>
                   </div>
                   <div className="w-px h-8 bg-white/20" />
                   <div>
                     <p className="text-[10px] font-semibold tracking-widest opacity-60 uppercase">Due</p>
-                    <p className="text-xl font-extrabold mt-0.5">3 this week</p>
+                    <p className="text-xl font-extrabold mt-0.5">{upcomingDeadlines.length} this week</p>
                   </div>
                   <div className="w-px h-8 bg-white/20" />
                   <div>
@@ -240,8 +329,6 @@ export default function DashboardPage() {
                   </div>
                 </div>
               </div>
-
-              {/* Radial progress ring */}
               <div className="relative w-40 h-40 flex-shrink-0">
                 <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
                   <circle cx="50" cy="50" r="44" stroke="rgba(255,255,255,0.15)" strokeWidth="8" fill="none" />
@@ -269,11 +356,8 @@ export default function DashboardPage() {
               { icon: <IconDoc />,    label: 'Mark assignment',   desc: 'Instant AI feedback',  color: '#D97706', to: '#'          },
               { icon: <IconCards />,  label: 'Create flashcards', desc: 'From your notes',      color: '#059669', to: '#'          },
             ].map(a => (
-              <Link
-                key={a.label}
-                to={a.to}
-                className="card-hover flex items-center gap-3 p-3 rounded-xl bg-white border border-gray-100 shadow-sm text-left w-full"
-              >
+              <Link key={a.label} to={a.to}
+                className="card-hover flex items-center gap-3 p-3 rounded-xl bg-white border border-gray-100 shadow-sm text-left w-full">
                 <div className="w-10 h-10 rounded-lg flex items-center justify-center text-white flex-shrink-0" style={{ background: a.color }}>
                   {a.icon}
                 </div>
@@ -287,53 +371,47 @@ export default function DashboardPage() {
 
           {/* ── Upload + AI Tutor row ──────────────────────────────── */}
           <section className="grid grid-cols-5 gap-5 mb-6">
-            {/* Today's uploads */}
             <div className="col-span-3 rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
-            <div className="mb-3">
+              <div className="mb-3">
                 <p className="text-sm font-semibold text-gray-900">Today's upload</p>
                 <p className="text-xs text-gray-400">Drop lecture slides or recordings — we'll process them while you study</p>
               </div>
               <FileUpload
-                courseId={1}
-                onUploadComplete={(materialId) => {
-                  console.log('Uploaded material:', materialId);
+                courseId={selectedCourseId ?? 1}
+                onUploadComplete={() => {
+                  if (selectedCourseId) getCourseMaterials(selectedCourseId).then(setMaterials);
                 }}
               />
-
-              {/* Material cards */}
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                {MATERIALS.map(m => (
-                  <div key={m.id} className="card-hover bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-gray-900 text-sm truncate">{m.title}</p>
-                        <p className="text-xs text-gray-400 mt-0.5">Updated {m.time}</p>
+              <div className="mt-4">
+                {materials.length === 0 ? (
+                  <p className="text-xs text-gray-400 text-center py-4">No materials yet. Upload a file above.</p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    {materials.map(m => (
+                      <div key={m.id} className="card-hover bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+                        <div className="flex items-start justify-between gap-3 mb-3">
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-gray-900 text-sm truncate">{m.title}</p>
+                            <p className="text-xs text-gray-400 mt-0.5">{new Date(m.created_at).toLocaleDateString()}</p>
+                          </div>
+                          <span className={`flex-shrink-0 text-xs font-bold px-2 py-0.5 rounded-md ${FILE_TYPE_COLORS[m.file_type] ?? 'bg-gray-100 text-gray-600'}`}>
+                            {m.file_type.toUpperCase()}
+                          </span>
+                        </div>
+                        <ProcessingStatusBadge status={m.processing_status} size="lg" />
                       </div>
-                      <span className={`flex-shrink-0 text-xs font-bold px-2 py-0.5 rounded-md ${FILE_TYPE_COLORS[m.type] ?? 'bg-gray-100 text-gray-600'}`}>
-                        {m.type}
-                      </span>
-                    </div>
-                    <ProcessingStatusBadge status={m.status} size="lg" />
-                    {m.status === 'failed' && m.errorMessage && (
-                      <p className="mt-3 text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
-                        {m.errorMessage}
-                      </p>
-                    )}
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
             </div>
 
             {/* AI Tutor CTA */}
             <div className="col-span-2">
-              <div
-                onClick={() => navigate('/ai-tutor')}
-                role="button"
-                tabIndex={0}
+              <div onClick={() => navigate('/ai-tutor')} role="button" tabIndex={0}
                 onKeyDown={e => e.key === 'Enter' && navigate('/ai-tutor')}
                 className="rounded-2xl overflow-hidden relative cursor-pointer hover:shadow-xl hover:-translate-y-0.5 transition-all h-full"
-                style={{ background: 'linear-gradient(135deg, #03045E 0%, #006AA3 60%, #0099B8 100%)' }}
-              >
+                style={{ background: 'linear-gradient(135deg, #03045E 0%, #006AA3 60%, #0099B8 100%)' }}>
                 <div className="absolute inset-0 opacity-20"
                   style={{ backgroundImage: 'radial-gradient(circle at 90% 10%, rgba(255,255,255,0.5), transparent 40%), radial-gradient(circle at 10% 90%, rgba(165,230,243,0.4), transparent 40%)' }} />
                 <div className="relative p-5 text-white h-full flex flex-col">
@@ -349,7 +427,6 @@ export default function DashboardPage() {
                     </div>
                     <span className="text-[10px] font-semibold bg-white/15 px-2 py-0.5 rounded-full">Online</span>
                   </div>
-
                   <div className="space-y-2 mb-3 flex-1">
                     <div className="bg-white/10 backdrop-blur-sm rounded-xl rounded-tr-sm px-3 py-2 ml-6">
                       <p className="text-xs opacity-90">Can you explain Big-O notation with a real example?</p>
@@ -360,13 +437,9 @@ export default function DashboardPage() {
                       </p>
                     </div>
                   </div>
-
                   <div className="flex items-center gap-2 bg-white rounded-xl p-1 pr-1">
-                    <input
-                      placeholder="Ask anything about your classes…"
-                      className="flex-1 bg-transparent text-xs text-gray-900 placeholder-gray-400 px-2 py-1.5 focus:outline-none"
-                      readOnly
-                    />
+                    <input placeholder="Ask anything about your classes…"
+                      className="flex-1 bg-transparent text-xs text-gray-900 placeholder-gray-400 px-2 py-1.5 focus:outline-none" readOnly />
                     <button className="bg-[#023e8a] hover:bg-[#03045E] text-white w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors">
                       <IconSend />
                     </button>
@@ -378,10 +451,7 @@ export default function DashboardPage() {
 
           {/* ── Progress trio ──────────────────────────────────────── */}
           <section className="grid grid-cols-3 gap-5 mb-6">
-            {/* Score trend */}
             <ScoreTrendCard />
-
-            {/* Weak topics */}
             <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
               <div className="flex items-center justify-between mb-3">
                 <div>
@@ -406,28 +476,43 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Deadlines */}
+            {/* Real upcoming deadlines */}
             <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-sm font-semibold text-gray-900">Upcoming</p>
-                <a className="text-[11px] font-semibold text-[#023e8a] hover:underline cursor-pointer">Calendar →</a>
+                <Link to="/calendar" className="text-[11px] font-semibold text-[#023e8a] hover:underline">Calendar →</Link>
               </div>
-              <div className="space-y-2.5">
-                {DEADLINES.map(d => (
-                  <div key={d.title} className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-lg flex flex-col items-center justify-center flex-shrink-0" style={{ background: d.color + '15' }}>
-                      <span className="text-[9px] font-bold uppercase" style={{ color: d.color }}>{d.month}</span>
-                      <span className="text-sm font-extrabold leading-none" style={{ color: d.color }}>{d.when.split(' ')[1]}</span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-gray-900 truncate">{d.title}</p>
-                      <p className="text-[11px] text-gray-400">{d.cls}</p>
-                    </div>
-                    <span className="text-[11px] font-semibold flex-shrink-0 px-2 py-0.5 rounded-full"
-                      style={{ background: d.color + '15', color: d.color }}>{d.days}d</span>
-                  </div>
-                ))}
-              </div>
+              {upcomingDeadlines.length === 0 ? (
+                <p className="text-xs text-gray-400 text-center py-4">No upcoming events. Add some in the calendar.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {upcomingDeadlines.map(ev => {
+                    const color = EVENT_TYPE_COLORS[ev.event_type] ?? '#6B7280';
+                    const d = new Date(ev.date);
+                    const daysFromNow = Math.ceil((d.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+                    const course = courses.find(c => c.id === ev.course_id);
+                    return (
+                      <div key={ev.id} className="flex items-center gap-3">
+                        <div className="w-11 h-11 rounded-lg flex flex-col items-center justify-center flex-shrink-0"
+                          style={{ background: color + '15' }}>
+                          <span className="text-[9px] font-bold uppercase" style={{ color }}>
+                            {d.toLocaleString('default', { month: 'short' }).toUpperCase()}
+                          </span>
+                          <span className="text-sm font-extrabold leading-none" style={{ color }}>{d.getDate()}</span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-gray-900 truncate">{ev.title}</p>
+                          <p className="text-[11px] text-gray-400">{course?.code ?? 'No course'}</p>
+                        </div>
+                        <span className="text-[11px] font-semibold flex-shrink-0 px-2 py-0.5 rounded-full"
+                          style={{ background: color + '15', color }}>
+                          {daysFromNow <= 0 ? 'today' : `${daysFromNow}d`}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </section>
 
