@@ -243,8 +243,14 @@ function QuizSession({
   }
 
   function handleNext() {
+    const finalCorrect = correct + (options[selected!].charAt(0) === q.correct_answer ? 1 : 0);
     if (idx + 1 >= questions.length) {
-      onFinish({ score: Math.round(((correct + (options[selected!].charAt(0) === q.correct_answer ? 1 : 0)) / questions.length) * 100), correct, total: questions.length });    } else {
+      onFinish({
+        score: Math.round((finalCorrect / questions.length) * 100),
+        correct: finalCorrect,
+        total: questions.length,
+      });
+    } else {
       setIdx(i => i + 1);
       setSelected(null);
       setSubmitted(false);
