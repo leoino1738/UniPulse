@@ -13,7 +13,10 @@
       "Bash(node_modules/.bin/vite build:*)",
       "Bash(Get-ChildItem -Path \"c:\\\\Users\\\\Alit Arbawa\\\\UniPulse\\\\frontend\" -Recurse -Directory)",
       "Bash(Select-Object -ExpandProperty FullName)",
-      "Bash(Sort-Object)"
+      "Bash(Sort-Object)",
+      "Bash(Get-ChildItem -Path \"c:\\\\Users\\\\Alit Arbawa\\\\UniPulse\" -Recurse -Depth 2)",
+      "Bash(Select-Object FullName)",
+      "Bash(xargs grep -l \"router\\\\|@\")"
     ]
   }
 }

@@ -22,7 +22,7 @@ export default function MathRenderer({ content }: MathRendererProps) {
             <InlineMath
               key={i}
               math={part.content}
-              renderError={(err) => <span className="text-red-400 text-xs">{part.content}</span>}
+              renderError={(_err: Error) => <span className="text-red-400 text-xs">{part.content}</span>}
             />
           );
         }
@@ -31,7 +31,7 @@ export default function MathRenderer({ content }: MathRendererProps) {
             <BlockMath
               key={i}
               math={part.content}
-              renderError={(err) => <pre className="text-red-400 text-xs">{part.content}</pre>}
+              renderError={(_err: Error) => <pre className="text-red-400 text-xs">{part.content}</pre>}
             />
           );
         }

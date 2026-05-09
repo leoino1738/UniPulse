@@ -1,17 +1,11 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
+import { useCourses } from '../hooks/useCourses';
+import { Course } from '../services/course-service';
 
-// --- Static data shared with Dashboard look-and-feel ---
-
-const CLASSES = [
-  { code: 'COMP2123', name: 'Data Structures & Algorithms', color: '#023e8a', next: 'Tue 10:00', dueSoon: 'Assignment 2 — Fri' },
-  { code: 'INFO1113', name: 'Object-Oriented Programming',  color: '#0099B8', next: 'Wed 14:00', dueSoon: 'Quiz 4 — Thu' },
-  { code: 'ECON1001', name: 'Introductory Microeconomics', color: '#7C3AED', next: 'Mon 09:00', dueSoon: null },
-  { code: 'STAT2011', name: 'Probability & Estimation',    color: '#D97706', next: 'Thu 11:00', dueSoon: 'Lab report — Sun' },
-  { code: 'PHIL1012', name: 'Introductory Logic',          color: '#059669', next: 'Fri 13:00', dueSoon: null },
-];
+const CLASS_COLORS = ['#023e8a', '#0099B8', '#7C3AED', '#D97706', '#059669', '#DC2626', '#64748b'];
 
 // --- Icons ---
 
@@ -31,7 +25,15 @@ function IconClock()       { return <svg className="w-5 h-5" fill="none" viewBox
 
 // --- Sidebar ---
 
-function Sidebar() {
+function Sidebar({
+  courses,
+  isLoading,
+  onSelect,
+}: {
+  courses: Course[];
+  isLoading: boolean;
+  onSelect: (id: number) => void;
+}) {
   return (
     <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white">
       <div className="p-4">
@@ -42,27 +44,30 @@ function Sidebar() {
           </button>
         </div>
         <div className="space-y-1.5">
-          {CLASSES.map(c => (
-            <button
-              key={c.code}
-              className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 text-left group transition-colors"
-            >
-              <span className="w-1 flex-shrink-0" style={{ background: c.color }} />
-              <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
-                  <span className="text-[10px] text-gray-400 flex-shrink-0">{c.next}</span>
-                </div>
-                <p className="text-xs text-gray-500 truncate">{c.name}</p>
-                {c.dueSoon && (
-                  <p className="text-[11px] mt-1 inline-flex items-center gap-1 font-medium" style={{ color: c.color }}>
-                    <span className="w-1 h-1 rounded-full" style={{ background: c.color }} />
-                    {c.dueSoon}
-                  </p>
-                )}
-              </div>
-            </button>
-          ))}
+          {isLoading ? (
+            Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-14 rounded-lg bg-gray-100 animate-pulse" />
+            ))
+          ) : courses.length === 0 ? (
+            <p className="text-xs text-gray-400 px-2 py-3">No classes yet</p>
+          ) : (
+            courses.map((c, i) => {
+              const color = CLASS_COLORS[i % CLASS_COLORS.length];
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => onSelect(c.id)}
+                  className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 text-left group transition-colors"
+                >
+                  <span className="w-1 flex-shrink-0" style={{ background: color }} />
+                  <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
+                    <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
+                    <p className="text-xs text-gray-500 truncate">{c.name}</p>
+                  </div>
+                </button>
+              );
+            })
+          )}
         </div>
 
         <button className="mt-4 w-full flex items-center justify-between px-2 py-2 text-xs font-semibold tracking-widest text-gray-400 uppercase hover:text-gray-600">
@@ -157,6 +162,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 export default function SettingsPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const { courses, isLoading: coursesLoading } = useCourses();
   const initial = (user?.name?.[0] ?? 'A').toUpperCase();
   const fullName = user?.name ?? 'Alit Tanaka';
   const email = user?.email ?? 'alit.tanaka@sydney.edu.au';
@@ -188,7 +195,11 @@ export default function SettingsPage() {
       <AppTopBar activePage="Settings" />
 
       <div className="flex">
-        <Sidebar />
+        <Sidebar
+          courses={courses}
+          isLoading={coursesLoading}
+          onSelect={(id) => navigate('/classes', { state: { courseId: id } })}
+        />
 
         <main className="flex-1 p-8 min-w-0 max-w-[1180px]">
 

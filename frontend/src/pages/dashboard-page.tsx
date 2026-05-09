@@ -1,15 +1,44 @@
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
 import ProcessingStatusBadge from '../components/ProcessingStatusBadge';
 import FileUpload from '../components/FileUpload';
+<<<<<<< HEAD
 import { useState, useEffect, useMemo } from 'react';
 import { useCourses, useCourseMaterials, useCalendarEvents } from '../hooks/useCourses';
 import { createCourse, getCourseMaterials } from '../services/course-service';
 import type { Course } from '../services/course-service';
+=======
+import { useCourses } from '../hooks/useCourses';
+import { getCourseMaterials, Course, CourseMaterial } from '../services/course-service';
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22
 
-// ─── Static demo data ────────────────────────────────────────────────────────
+// ─── Constants ───────────────────────────────────────────────────────────────
 
+<<<<<<< HEAD
+=======
+const CLASS_COLORS = ['#023e8a', '#0099B8', '#7C3AED', '#D97706', '#059669', '#DC2626', '#64748b'];
+
+const FILE_TYPE_DISPLAY: Record<string, { label: string; className: string }> = {
+  pdf:               { label: 'PDF',  className: 'bg-red-100 text-red-700' },
+  slides:            { label: 'PPTX', className: 'bg-orange-100 text-orange-700' },
+  lecture_recording: { label: 'MP4',  className: 'bg-purple-100 text-purple-700' },
+  tutorial:          { label: 'PDF',  className: 'bg-sky-100 text-sky-700' },
+  worksheet:         { label: 'PDF',  className: 'bg-gray-100 text-gray-600' },
+};
+
+function timeAgo(iso: string): string {
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 48) return 'yesterday';
+  return `${Math.floor(hrs / 24)}d ago`;
+}
+
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22
 const STREAK_DATA = [true, true, true, true, true, false, false];
 
 const WEAK_TOPICS = [
@@ -62,6 +91,7 @@ function IconSettings() { return <svg className="w-4 h-4" fill="none" viewBox="0
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
 
+<<<<<<< HEAD
 function Sidebar({
   courses,
   selectedCourseId,
@@ -122,6 +152,9 @@ function Sidebar({
     }
   }
 
+=======
+function Sidebar({ courses, isLoading, onSelect }: { courses: Course[]; isLoading: boolean; onSelect: (id: number) => void }) {
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22
   return (
     <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white">
       <div className="p-4">
@@ -132,6 +165,7 @@ function Sidebar({
             <IconPlus /> Add
           </button>
         </div>
+<<<<<<< HEAD
 
         {showForm && (
           <form onSubmit={handleCreate} className="mb-3 space-y-2 bg-gray-50 rounded-lg p-3">
@@ -179,6 +213,33 @@ function Sidebar({
               </button>
             );
           })}
+=======
+        <div className="space-y-1.5">
+          {isLoading ? (
+            Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-14 rounded-lg bg-gray-100 animate-pulse" />
+            ))
+          ) : courses.length === 0 ? (
+            <p className="text-xs text-gray-400 px-2 py-3">No classes yet</p>
+          ) : (
+            courses.map((c, i) => {
+              const color = CLASS_COLORS[i % CLASS_COLORS.length];
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => onSelect(c.id)}
+                  className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 text-left group transition-colors"
+                >
+                  <span className="w-1 flex-shrink-0" style={{ background: color }} />
+                  <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
+                    <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
+                    <p className="text-xs text-gray-500 truncate">{c.name}</p>
+                  </div>
+                </button>
+              );
+            })
+          )}
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22
         </div>
 
         <div className="mt-4 pt-4 border-t border-gray-100 space-y-1">
@@ -256,6 +317,7 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const firstName = user?.name?.split(' ')[0] ?? 'there';
   const streakCount = STREAK_DATA.filter(Boolean).length;
+<<<<<<< HEAD
   const { courses, setCourses } = useCourses();
   const { events } = useCalendarEvents();
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
@@ -275,12 +337,24 @@ export default function DashboardPage() {
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
       .slice(0, 3);
   }, [events]);
+=======
+  const { courses, isLoading: coursesLoading } = useCourses();
+  const [materials, setMaterials] = useState<CourseMaterial[]>([]);
+  const [ctaInput, setCtaInput] = useState('');
+
+  useEffect(() => {
+    if (courses.length > 0) {
+      getCourseMaterials(courses[0].id).then(setMaterials).catch(() => {});
+    }
+  }, [courses]);
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22
 
   return (
     <div className="min-h-screen text-gray-900" style={{ backgroundColor: '#f8f9fa' }}>
       <AppTopBar activePage="Dashboard" />
 
       <div className="flex">
+<<<<<<< HEAD
         <Sidebar
           courses={courses}
           selectedCourseId={selectedCourseId}
@@ -291,6 +365,9 @@ export default function DashboardPage() {
           }}
           events={events}
         />
+=======
+        <Sidebar courses={courses} isLoading={coursesLoading} onSelect={(id) => navigate('/classes', { state: { courseId: id } })} />
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22
 
         <main className="flex-1 p-8 min-w-0">
 
@@ -382,16 +459,29 @@ export default function DashboardPage() {
                   if (selectedCourseId) getCourseMaterials(selectedCourseId).then(setMaterials);
                 }}
               />
+<<<<<<< HEAD
               <div className="mt-4">
                 {materials.length === 0 ? (
                   <p className="text-xs text-gray-400 text-center py-4">No materials yet. Upload a file above.</p>
                 ) : (
                   <div className="grid grid-cols-2 gap-3">
                     {materials.map(m => (
+=======
+
+              {/* Material cards */}
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                {materials.length === 0 ? (
+                  <p className="col-span-2 text-xs text-gray-400 text-center py-4">No uploads yet</p>
+                ) : (
+                  materials.map(m => {
+                    const ft = FILE_TYPE_DISPLAY[m.file_type] ?? { label: m.file_type.toUpperCase(), className: 'bg-gray-100 text-gray-600' };
+                    return (
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22
                       <div key={m.id} className="card-hover bg-white rounded-xl border border-gray-100 shadow-sm p-4">
                         <div className="flex items-start justify-between gap-3 mb-3">
                           <div className="flex-1 min-w-0">
                             <p className="font-semibold text-gray-900 text-sm truncate">{m.title}</p>
+<<<<<<< HEAD
                             <p className="text-xs text-gray-400 mt-0.5">{new Date(m.created_at).toLocaleDateString()}</p>
                           </div>
                           <span className={`flex-shrink-0 text-xs font-bold px-2 py-0.5 rounded-md ${FILE_TYPE_COLORS[m.file_type] ?? 'bg-gray-100 text-gray-600'}`}>
@@ -402,6 +492,23 @@ export default function DashboardPage() {
                       </div>
                     ))}
                   </div>
+=======
+                            <p className="text-xs text-gray-400 mt-0.5">Updated {timeAgo(m.created_at)}</p>
+                          </div>
+                          <span className={`flex-shrink-0 text-xs font-bold px-2 py-0.5 rounded-md ${ft.className}`}>
+                            {ft.label}
+                          </span>
+                        </div>
+                        <ProcessingStatusBadge status={m.processing_status} size="lg" />
+                        {m.processing_status === 'failed' && m.error_message && (
+                          <p className="mt-3 text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+                            {m.error_message}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22
                 )}
               </div>
             </div>
@@ -438,9 +545,32 @@ export default function DashboardPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 bg-white rounded-xl p-1 pr-1">
+<<<<<<< HEAD
                     <input placeholder="Ask anything about your classes…"
                       className="flex-1 bg-transparent text-xs text-gray-900 placeholder-gray-400 px-2 py-1.5 focus:outline-none" readOnly />
                     <button className="bg-[#023e8a] hover:bg-[#03045E] text-white w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors">
+=======
+                    <input
+                      value={ctaInput}
+                      onChange={e => setCtaInput(e.target.value)}
+                      onClick={e => e.stopPropagation()}
+                      onKeyDown={e => {
+                        e.stopPropagation();
+                        if (e.key === 'Enter' && ctaInput.trim()) {
+                          navigate('/ai-tutor', { state: { prompt: ctaInput.trim() } });
+                        }
+                      }}
+                      placeholder="Ask anything about your classes…"
+                      className="flex-1 bg-transparent text-xs text-gray-900 placeholder-gray-400 px-2 py-1.5 focus:outline-none"
+                    />
+                    <button
+                      onClick={e => {
+                        e.stopPropagation();
+                        if (ctaInput.trim()) navigate('/ai-tutor', { state: { prompt: ctaInput.trim() } });
+                      }}
+                      className="bg-[#023e8a] hover:bg-[#03045E] text-white w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors"
+                    >
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22
                       <IconSend />
                     </button>
                   </div>

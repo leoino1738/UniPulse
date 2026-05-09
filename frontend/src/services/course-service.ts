@@ -1,7 +1,10 @@
 import axios from 'axios';
+<<<<<<< HEAD
 import type { ProcessingStatus } from './content-service';
 
 const api = axios.create({ withCredentials: true });
+=======
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22
 
 export interface Course {
   id: number;
@@ -9,12 +12,16 @@ export interface Course {
   code: string;
   university: string;
   semester: string;
+<<<<<<< HEAD
   owner_id: number;
+=======
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22
 }
 
 export interface CourseMaterial {
   id: number;
   title: string;
+<<<<<<< HEAD
   file_type: string;
   processing_status: ProcessingStatus;
   created_at: string;
@@ -34,10 +41,21 @@ export async function listCourses(): Promise<Course[]> {
 
 export async function createCourse(data: CreateCourseRequest): Promise<Course> {
   const res = await api.post('/api/courses/', data);
+=======
+  processing_status: 'pending' | 'processing' | 'completed' | 'failed';
+  file_type: string;
+  created_at: string;
+  error_message: string | null;
+}
+
+export async function getCourses(): Promise<Course[]> {
+  const res = await axios.get('/api/courses/', { withCredentials: true });
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22
   return res.data;
 }
 
 export async function getCourseMaterials(courseId: number): Promise<CourseMaterial[]> {
+<<<<<<< HEAD
   const res = await api.get(`/api/content/course/${courseId}`);
   return res.data;
 }
@@ -78,3 +96,8 @@ export interface CalendarEvent {
   export async function deleteCalendarEvent(eventId: number): Promise<void> {
     await api.delete(`/api/calendar/${eventId}`);
   }
+=======
+  const res = await axios.get(`/api/content/course/${courseId}`, { withCredentials: true });
+  return res.data;
+}
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22

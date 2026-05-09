@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react';
+<<<<<<< HEAD
 import { listCourses, getCourseMaterials } from '../services/course-service';
 import type { Course, CourseMaterial } from '../services/course-service';
 import { listCalendarEvents } from '../services/course-service';
 import type { CalendarEvent } from '../services/course-service';
 
+=======
+import { getCourses, Course } from '../services/course-service';
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22
 
 export function useCourses() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+<<<<<<< HEAD
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,3 +55,15 @@ export function useCalendarEvents() {
 
   return { events, setEvents, isLoading };
 }
+=======
+
+  useEffect(() => {
+    getCourses()
+      .then(setCourses)
+      .catch(() => setCourses([]))
+      .finally(() => setIsLoading(false));
+  }, []);
+
+  return { courses, isLoading };
+}
+>>>>>>> 1dd98f596a9de867a7bcfa4e12fd1d7a29281f22

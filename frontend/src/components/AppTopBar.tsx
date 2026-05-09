@@ -2,14 +2,17 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 interface Props {
-  activePage?: 'Dashboard' | 'Classes' | 'Materials' | 'AI Tutor' | 'Settings' | 'Calendar';
+  activePage?: 'Dashboard' | 'Classes' | 'Library' | 'AI Tutor' | 'Settings' | 'Calendar' | 'Mark' | 'Quiz' | 'Practice';
 }
 
 const TABS: { label: string; route: string }[] = [
   { label: 'Dashboard', route: '/dashboard' },
   { label: 'Classes',   route: '/classes' },
-  { label: 'Materials', route: '/materials' },
+  { label: 'Library',   route: '/library' },
   { label: 'AI Tutor',  route: '/ai-tutor' },
+  { label: 'Mark',      route: '/mark-assignments' },
+  { label: 'Quiz',      route: '/quizzes' },
+  { label: 'Practice',  route: '/practice' },
 ];
 
 function getInitials(name: string): string {

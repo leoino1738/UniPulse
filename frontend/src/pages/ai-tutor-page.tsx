@@ -1,18 +1,11 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useRef, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import AppTopBar from '../components/AppTopBar';
+import { useCourses } from '../hooks/useCourses';
 
-// ─── Static demo data ─────────────────────────────────────────────────────────
+// ─── Constants ────────────────────────────────────────────────────────────────
 
-const SUBJECTS = [
-  { name: 'Data Structures & Algorithms', code: 'COMP2123', color: '#023e8a', active: true },
-  { name: 'Object-Oriented Programming',  code: 'INFO1113', color: '#0099B8', active: false },
-  { name: 'Introductory Microeconomics',  code: 'ECON1001', color: '#7C3AED', active: false },
-  { name: 'Probability & Estimation',     code: 'STAT2011', color: '#D97706', active: false },
-  { name: 'Introductory Logic',           code: 'PHIL1012', color: '#059669', active: false },
-  { name: 'Linear Algebra',               code: 'MATH1002', color: '#64748b', active: false },
-  { name: 'Intro to Programming',         code: 'COMP1001', color: '#64748b', active: false },
-];
+const CLASS_COLORS = ['#023e8a', '#0099B8', '#7C3AED', '#D97706', '#059669', '#DC2626', '#64748b'];
 
 const CHATS = [
   { title: 'Big-O explained with phonebooks', when: '2h ago' },
@@ -58,7 +51,21 @@ function IconFile()    { return <svg className="w-4 h-4" fill="none" viewBox="0 
 
 export default function AITutorPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const incomingPrompt = (location.state as { prompt?: string } | null)?.prompt ?? '';
   const [activeStyle, setActiveStyle] = useState('helpful');
+  const [inputValue, setInputValue] = useState(incomingPrompt);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { courses, isLoading: coursesLoading } = useCourses();
+  const [activeSubjectId, setActiveSubjectId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (courses.length > 0 && activeSubjectId === null) setActiveSubjectId(courses[0].id);
+  }, [courses, activeSubjectId]);
+
+  useEffect(() => {
+    if (incomingPrompt) inputRef.current?.focus();
+  }, [incomingPrompt]);
 
   return (
     <div className="min-h-screen text-gray-900" style={{ backgroundColor: '#f8f9fa' }}>
@@ -73,27 +80,40 @@ export default function AITutorPage() {
               <div className="flex items-center gap-2">
                 <span className="text-gray-500"><IconBook /></span>
                 <p className="text-sm font-bold text-gray-900">Subjects</p>
-                <span className="text-[11px] font-semibold text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded-full">{SUBJECTS.length}</span>
+                <span className="text-[11px] font-semibold text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded-full">{courses.length}</span>
               </div>
               <span className="text-gray-400"><IconChevronDown /></span>
             </div>
             <div className="space-y-1">
-              {SUBJECTS.map(s => (
-                <button
-                  key={s.code}
-                  className={`w-full flex items-stretch rounded-lg overflow-hidden text-left transition-colors ${s.active ? 'bg-[#023e8a]/5' : 'hover:bg-gray-50'}`}
-                >
-                  <span className="w-1 flex-shrink-0" style={{ background: s.color }} />
-                  <div className="flex-1 py-1.5 pl-2.5 pr-2 min-w-0 flex items-center justify-between gap-2">
-                    <p className={`text-sm truncate ${s.active ? 'font-semibold text-[#023e8a]' : 'text-gray-700'}`}>{s.name}</p>
-                    {s.active && (
-                      <span className="w-4 h-4 rounded-full bg-[#023e8a] text-white flex items-center justify-center flex-shrink-0">
-                        <IconCheck />
-                      </span>
-                    )}
-                  </div>
-                </button>
-              ))}
+              {coursesLoading ? (
+                Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="h-9 rounded-lg bg-gray-100 animate-pulse" />
+                ))
+              ) : courses.length === 0 ? (
+                <p className="text-xs text-gray-400 px-2 py-3">No subjects yet</p>
+              ) : (
+                courses.map((c, i) => {
+                  const color = CLASS_COLORS[i % CLASS_COLORS.length];
+                  const isActive = activeSubjectId === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      onClick={() => setActiveSubjectId(c.id)}
+                      className={`w-full flex items-stretch rounded-lg overflow-hidden text-left transition-colors ${isActive ? 'bg-[#023e8a]/5' : 'hover:bg-gray-50'}`}
+                    >
+                      <span className="w-1 flex-shrink-0" style={{ background: color }} />
+                      <div className="flex-1 py-1.5 pl-2.5 pr-2 min-w-0 flex items-center justify-between gap-2">
+                        <p className={`text-sm truncate ${isActive ? 'font-semibold text-[#023e8a]' : 'text-gray-700'}`}>{c.name}</p>
+                        {isActive && (
+                          <span className="w-4 h-4 rounded-full bg-[#023e8a] text-white flex items-center justify-center flex-shrink-0">
+                            <IconCheck />
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })
+              )}
             </div>
             <button className="mt-3 text-xs text-[#023e8a] hover:underline font-medium">Manage subjects</button>
           </div>
@@ -243,6 +263,9 @@ export default function AITutorPage() {
                   <IconFile />
                 </button>
                 <input
+                  ref={inputRef}
+                  value={inputValue}
+                  onChange={e => setInputValue(e.target.value)}
                   placeholder="Message your DSA tutor…"
                   className="flex-1 bg-transparent text-sm text-gray-900 placeholder-gray-400 px-2 py-2 focus:outline-none"
                 />
