@@ -31,7 +31,7 @@ class QuestionGenerationService:
 
         #call AI layer
         ai_questions: list[AIQuestion] = generate_questions(
-            content=material.content,
+            content=(material.extracted_text or "")[:6000],
             count=request.count,
             difficulty=request.difficulty,
             question_types=request.question_types,
