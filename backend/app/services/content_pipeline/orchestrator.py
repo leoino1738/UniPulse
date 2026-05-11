@@ -25,7 +25,7 @@ def process_material(material_id: int) -> None:
 
         try:
             # Step 1: Extract text
-            text = _extract_text(material)
+            text = _extract_text(material, db)
             material.extracted_text = text
             db.commit()
 
@@ -59,7 +59,7 @@ def process_material(material_id: int) -> None:
             db.commit()
 
 
-def _extract_text(material: CourseMaterial) -> str:
+def _extract_text(material: CourseMaterial, db: Session) -> str:
     """Route to the correct extractor based on material type."""
     from models.content import MaterialType
 
@@ -74,5 +74,6 @@ def _extract_text(material: CourseMaterial) -> str:
     elif material.type == MaterialType.LECTURE_RECORDING:
         from services.content_pipeline.audio_transcriber import transcribe
 
-        return transcribe(material.file_url)
+        transcript = transcribe(material.file_url, material.id, db)
+        return transcript.content
     return ""

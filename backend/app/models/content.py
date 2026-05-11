@@ -46,6 +46,28 @@ class Transcript(SQLModel, table=True):
     language: str = "en"
 
 
+class TranscriptSegment(SQLModel, table=True):
+    __tablename__ = "transcript_segments"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    transcript_id: int = Field(foreign_key="transcripts.id", index=True)
+    index: int          # ordering: 0, 1, 2, ...
+    start_time: float   # seconds, e.g. 2.34
+    end_time: float     # seconds, e.g. 8.91
+    text: str           # "Today we cover neural networks..."
+
+
+class Topic(SQLModel, table=True):
+    __tablename__ = "topics"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    material_id: int = Field(foreign_key="course_materials.id", index=True)
+    title: str                      # e.g. "Introduction to Backpropagation"
+    start_time: float               # seconds
+    end_time: float                 # seconds
+    summary: Optional[str] = None  # AI-generated summary of this topic
+
+
 class Summary(SQLModel, table=True):
     __tablename__ = "summaries"
 
