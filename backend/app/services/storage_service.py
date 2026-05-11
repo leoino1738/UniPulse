@@ -28,7 +28,6 @@ class StorageService:
                 Key=key,
                 Body=file_bytes,
                 ContentType=content_type,
-                ACL="private",
             )
             return f"{settings.SPACES_ENDPOINT}/{self.bucket}/{key}"
         except ClientError as e:

@@ -18,6 +18,7 @@ export interface CourseMaterial {
   file_type: string;
   processing_status: ProcessingStatus;
   created_at: string;
+  error_message?: string | null;
 }
 
 export interface CreateCourseRequest {

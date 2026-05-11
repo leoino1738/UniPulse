@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import HTTPException
 from sqlmodel import Session, select
 
@@ -24,7 +26,8 @@ class ContentService:
         from services.storage_service import StorageService
 
         storage = StorageService()
-        file_url = storage.upload_file(
+        file_url = await asyncio.to_thread(
+            storage.upload_file,
             file_bytes,
             key=f"materials/{course_id}/{filename}",
             content_type=content_type,

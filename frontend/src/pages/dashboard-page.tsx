@@ -280,7 +280,13 @@ export default function DashboardPage() {
                 <p className="text-sm font-semibold text-gray-900">Today's upload</p>
                 <p className="text-xs text-gray-400">Drop lecture slides or recordings — we'll process them while you study</p>
               </div>
-              <FileUpload courseId={selectedCourseId ?? 1} onUploadComplete={() => { if (selectedCourseId) getCourseMaterials(selectedCourseId).then(setMaterials); }} />
+              {selectedCourseId ? (
+                <FileUpload courseId={selectedCourseId} onUploadComplete={() => getCourseMaterials(selectedCourseId).then(setMaterials)} />
+              ) : (
+                <p className="text-sm text-gray-400 text-center py-6 border-2 border-dashed border-gray-200 rounded-xl">
+                  Add a course from the sidebar to start uploading files.
+                </p>
+              )}
               <div className="mt-4">
                 {materials.length === 0 ? (
                   <p className="text-xs text-gray-400 text-center py-4">No materials yet. Upload a file above.</p>
