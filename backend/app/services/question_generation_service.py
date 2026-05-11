@@ -29,9 +29,11 @@ class QuestionGenerationService:
         #  fetch source material
         material = self._fetch_material(request.source_material_id, request.course_id)
 
+        content = self._get_content(request.source_material_id, material)
+
         #call AI layer
         ai_questions: list[AIQuestion] = generate_questions(
-            content=(material.extracted_text or "")[:6000],
+            content=content,
             count=request.count,
             difficulty=request.difficulty,
             question_types=request.question_types,
@@ -109,6 +111,19 @@ class QuestionGenerationService:
         return list(paginated), total
 
     # Private helpers
+
+    def _get_content(self, material_id: int, material) -> str:
+        """Return content for the AI: prefer DB chunks, fall back to extracted_text."""
+        from models.content import Chunk
+
+        chunks = self.db.exec(
+            select(Chunk)
+            .where(Chunk.material_id == material_id)
+            .order_by(Chunk.order_index)
+        ).all()
+        if chunks:
+            return "\n\n".join(c.content for c in chunks)[:8000]
+        return (material.extracted_text or "")[:8000]
 
     def _fetch_material(self, source_material_id: int, course_id: int):
         """

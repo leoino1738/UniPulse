@@ -1,10 +1,16 @@
 import asyncio
+import re
 
 from fastapi import HTTPException
 from sqlmodel import Session, select
 
 from models.content import CourseMaterial, MaterialType, ProcessingStatus, Summary
 from workers.processing_worker import enqueue_processing
+
+
+def _safe_path_segment(value: str) -> str:
+    """Normalize a string for use as a Storage path segment."""
+    return re.sub(r"[^\w.\-]", "_", value)
 
 
 class ContentService:
@@ -23,13 +29,25 @@ class ContentService:
         file_size_bytes: int,
         user_id: int,
     ) -> CourseMaterial:
+        from models.course import Course
+        from models.user import User
         from services.storage_service import StorageService
+
+        user = self.db.get(User, user_id)
+        course = self.db.get(Course, course_id)
+        if not user or not course:
+            raise HTTPException(status_code=404, detail="User or course not found")
+
+        email_seg = _safe_path_segment(user.email)
+        course_seg = _safe_path_segment(course.name)
+        file_seg = _safe_path_segment(filename)
+        storage_key = f"Users/{email_seg}/Courses/{course_seg}/material/{file_seg}"
 
         storage = StorageService()
         file_url = await asyncio.to_thread(
             storage.upload_file,
             file_bytes,
-            key=f"materials/{course_id}/{filename}",
+            key=storage_key,
             content_type=content_type,
         )
 
