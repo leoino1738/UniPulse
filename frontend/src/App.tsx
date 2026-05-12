@@ -9,6 +9,7 @@ import MaterialsPage from './pages/materials-page';
 import AITutorPage from './pages/ai-tutor-page';
 import SettingsPage from './pages/settings-page';
 import ClassesPage from './pages/classes-page';
+import ClassDetailPage from './pages/class-detail-page';
 import CalendarPage from './pages/calendar-page';
 import AuthCallbackPage from './pages/auth-callback-page';
 import MathTestPage from './pages/math-test-page';
@@ -74,6 +75,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <ClassesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/classes/:courseCode"
+            element={
+              <ProtectedRoute>
+                <ClassDetailPage />
               </ProtectedRoute>
             }
           />

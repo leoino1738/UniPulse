@@ -28,6 +28,41 @@ export interface CreateCourseRequest {
   semester: string;
 }
 
+export interface CourseMaterialSummary {
+  id: number;
+  title: string;
+  file_type: string;
+  processing_status: ProcessingStatus;
+  created_at: string;
+}
+
+export interface CourseUnit {
+  id: number;
+  course_id: number;
+  name: string;
+  order: number;
+  description: string | null;
+}
+
+export interface CourseUnitDetail {
+  id: number;
+  name: string;
+  order: number;
+  description: string | null;
+  materials: CourseMaterialSummary[];
+}
+
+export interface CourseDetail extends Course {
+  units: CourseUnitDetail[];
+  materials: CourseMaterialSummary[];
+}
+
+export interface CreateCourseUnitRequest {
+  name: string;
+  order: number;
+  description?: string | null;
+}
+
 export interface CalendarEvent {
   id: number;
   user_id: number;
@@ -97,6 +132,16 @@ export async function listCourses(): Promise<Course[]> {
 
 export async function createCourse(data: CreateCourseRequest): Promise<Course> {
   const res = await api.post('/api/courses/', data);
+  return res.data;
+}
+
+export async function getCourseDetail(courseId: number): Promise<CourseDetail> {
+  const res = await api.get(`/api/courses/${courseId}`);
+  return res.data;
+}
+
+export async function createCourseUnit(courseId: number, data: CreateCourseUnitRequest): Promise<CourseUnit> {
+  const res = await api.post(`/api/courses/${courseId}/units`, data);
   return res.data;
 }
 
