@@ -1,10 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
 import { useCourseMaterials, useCourses } from '../hooks/useCourses';
-import { Course, CourseMaterial, createCourse } from '../services/course-service';
+import {
+  Course,
+  CourseDetail,
+  CourseMaterial,
+  CourseUnit,
+  CourseUnitDetail,
+  createCourse,
+  getCourseDetail,
+} from '../services/course-service';
 import ProcessingStatusBadge from '../components/ProcessingStatusBadge';
+import CourseModulesPanel from '../components/CourseModulesPanel';
 
 // --- Types ---
 
@@ -330,12 +339,20 @@ function ClassCard({
 
 function DetailPanel({
   c,
+  courseId,
   materials,
   materialsLoading,
+  units,
+  unitsLoading,
+  onUnitCreated,
 }: {
   c: ClassRow;
+  courseId: number;
   materials: CourseMaterial[];
   materialsLoading: boolean;
+  units: CourseUnitDetail[];
+  unitsLoading: boolean;
+  onUnitCreated: (unit: CourseUnit) => void;
 }) {
   const navigate = useNavigate();
   const d = DETAIL[c.code] ?? { deadlines: [], weak: [] };
@@ -447,6 +464,13 @@ function DetailPanel({
           )}
         </div>
       </div>
+
+      <CourseModulesPanel
+        courseId={courseId}
+        units={units}
+        unitsLoading={unitsLoading}
+        onUnitCreated={onUnitCreated}
+      />
 
       <div
         className="mt-5 rounded-xl p-4 flex items-center gap-3 text-white relative overflow-hidden cursor-pointer"
@@ -615,16 +639,60 @@ export default function ClassesPage() {
   const [tab, setTab] = useState<'active' | 'past' | 'archived'>('active');
   const [semester, setSemester] = useState('Semester 1 · 2025');
   const [showCreateClass, setShowCreateClass] = useState(false);
+  const [courseDetail, setCourseDetail] = useState<CourseDetail | null>(null);
+  const [detailCourseId, setDetailCourseId] = useState<number | null>(null);
   const selectedCourseId =
     selected !== null && courses.some(course => course.id === selected)
       ? selected
       : courses[0]?.id ?? null;
   const { materials, isLoading: materialsLoading } = useCourseMaterials(selectedCourseId);
+  const unitsLoading = selectedCourseId !== null && detailCourseId !== selectedCourseId;
+
+  useEffect(() => {
+    if (selectedCourseId === null) return;
+
+    let cancelled = false;
+
+    getCourseDetail(selectedCourseId)
+      .then(detail => {
+        if (cancelled) return;
+        setCourseDetail(detail);
+        setDetailCourseId(selectedCourseId);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setCourseDetail(null);
+        setDetailCourseId(selectedCourseId);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCourseId]);
 
   function handleCourseCreated(course: Course) {
     setCourses(prev => [...prev, course]);
     setSelected(course.id);
     setTab('active');
+  }
+
+  function handleUnitCreated(unit: CourseUnit) {
+    setCourseDetail(prev => {
+      if (!prev || prev.id !== unit.course_id) return prev;
+
+      const nextUnit: CourseUnitDetail = {
+        id: unit.id,
+        name: unit.name,
+        order: unit.order,
+        description: unit.description,
+        materials: [],
+      };
+
+      return {
+        ...prev,
+        units: [...prev.units, nextUnit].sort((a, b) => a.order - b.order || a.id - b.id),
+      };
+    });
   }
 
   const selIndex = courses.findIndex(c => c.id === selectedCourseId);
@@ -722,7 +790,7 @@ export default function ClassesPage() {
                         c={courseToRow(course, i)}
                         selected={selectedCourseId === course.id}
                         onSelect={() => setSelected(course.id)}
-                        onOpen={() => navigate(`/classes/${course.code}`)}
+                        onOpen={() => navigate(`/classes/${encodeURIComponent(course.code)}`, { state: { courseId: course.id } })}
                         onTutor={() => navigate('/ai-tutor', { state: { prompt: `Help me with ${course.code} - ${course.name}` } })}
                       />
                     ))
@@ -747,11 +815,15 @@ export default function ClassesPage() {
                 </article>
               </section>
 
-              {selRow && (
+              {selRow && selCourse && (
                 <DetailPanel
                   c={selRow}
+                  courseId={selCourse.id}
                   materials={materials}
                   materialsLoading={materialsLoading}
+                  units={courseDetail?.id === selectedCourseId ? courseDetail.units : []}
+                  unitsLoading={unitsLoading}
+                  onUnitCreated={handleUnitCreated}
                 />
               )}
             </>
