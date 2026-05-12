@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
-import { useCourses } from '../hooks/useCourses';
-import { Course, CourseMaterial, getCourseMaterials } from '../services/course-service';
+import { useCourseMaterials, useCourses } from '../hooks/useCourses';
+import { Course, CourseMaterial, createCourse } from '../services/course-service';
 import ProcessingStatusBadge from '../components/ProcessingStatusBadge';
 
 // --- Types ---
@@ -145,18 +145,23 @@ function Sidebar({
   isLoading,
   selectedId,
   onSelect,
+  onAdd,
 }: {
   courses: Course[];
   isLoading: boolean;
   selectedId: number | null;
   onSelect: (id: number) => void;
+  onAdd: () => void;
 }) {
   return (
     <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white">
       <div className="p-4">
         <div className="flex items-center justify-between mb-3">
           <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">My Classes</p>
-          <button className="text-[#023e8a] hover:bg-[#023e8a]/10 px-2 py-1 rounded text-xs font-semibold flex items-center gap-1">
+          <button
+            onClick={onAdd}
+            className="text-[#023e8a] hover:bg-[#023e8a]/10 px-2 py-1 rounded text-xs font-semibold flex items-center gap-1"
+          >
             <IconPlus /> Add
           </button>
         </div>
@@ -465,9 +470,117 @@ function DetailPanel({
   );
 }
 
+// --- Create class modal ---
+
+function CreateClassModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (course: Course) => void;
+}) {
+  const [form, setForm] = useState({
+    code: '',
+    name: '',
+    university: 'RMIT',
+    semester: '',
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setError('');
+    try {
+      const course = await createCourse({
+        code: form.code.trim(),
+        name: form.name.trim(),
+        university: form.university.trim(),
+        semester: form.semester.trim(),
+      });
+      onCreated(course);
+      onClose();
+    } catch {
+      setError('Could not create class. Check the details and try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
+      onClick={e => e.target === e.currentTarget && onClose()}
+    >
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+        <div className="flex items-start justify-between gap-4 mb-5">
+          <div>
+            <h2 className="text-lg font-extrabold text-gray-900">Add class</h2>
+            <p className="text-sm text-gray-500 mt-1">Create a class to organise materials, deadlines, quizzes and tutor context.</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none" aria-label="Close">
+            ×
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <input
+            required
+            value={form.code}
+            onChange={e => setForm(f => ({ ...f, code: e.target.value }))}
+            placeholder="Course code e.g. COMP2123"
+            className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#023e8a]/30"
+          />
+          <input
+            required
+            value={form.name}
+            onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+            placeholder="Course name"
+            className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#023e8a]/30"
+          />
+          <input
+            required
+            value={form.university}
+            onChange={e => setForm(f => ({ ...f, university: e.target.value }))}
+            placeholder="University"
+            className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#023e8a]/30"
+          />
+          <input
+            required
+            value={form.semester}
+            onChange={e => setForm(f => ({ ...f, semester: e.target.value }))}
+            placeholder="Semester e.g. 1"
+            className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#023e8a]/30"
+          />
+
+          {error && <p className="text-xs text-red-500">{error}</p>}
+
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 h-10 rounded-lg border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex-1 h-10 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-sm font-semibold disabled:opacity-50"
+            >
+              {submitting ? 'Creating...' : 'Create class'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 // --- Empty state ---
 
-function EmptyState() {
+function EmptyState({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="rounded-2xl bg-white border-2 border-dashed border-gray-200 p-12 text-center">
       <div
@@ -480,7 +593,10 @@ function EmptyState() {
       <p className="text-sm text-gray-500 max-w-sm mx-auto mb-4 leading-relaxed">
         Add your enrolled classes to get a personalised dashboard, deadline tracking and an AI tutor that knows your syllabus.
       </p>
-      <button className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-xs font-semibold">
+      <button
+        onClick={onAdd}
+        className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-xs font-semibold"
+      >
         <IconPlus /> Add your first class
       </button>
     </div>
@@ -494,29 +610,24 @@ export default function ClassesPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const initialCourseId = (location.state as { courseId?: number } | null)?.courseId ?? null;
-  const { courses, isLoading: coursesLoading } = useCourses();
+  const { courses, setCourses, isLoading: coursesLoading } = useCourses();
   const [selected, setSelected] = useState<number | null>(initialCourseId);
-  const [materials, setMaterials] = useState<CourseMaterial[]>([]);
-  const [materialsLoading, setMaterialsLoading] = useState(false);
   const [tab, setTab] = useState<'active' | 'past' | 'archived'>('active');
   const [semester, setSemester] = useState('Semester 1 · 2025');
+  const [showCreateClass, setShowCreateClass] = useState(false);
+  const selectedCourseId =
+    selected !== null && courses.some(course => course.id === selected)
+      ? selected
+      : courses[0]?.id ?? null;
+  const { materials, isLoading: materialsLoading } = useCourseMaterials(selectedCourseId);
 
-  // Select first course automatically when courses load
-  useEffect(() => {
-    if (courses.length > 0 && selected === null) setSelected(courses[0].id);
-  }, [courses, selected]);
+  function handleCourseCreated(course: Course) {
+    setCourses(prev => [...prev, course]);
+    setSelected(course.id);
+    setTab('active');
+  }
 
-  // Fetch materials whenever selected course changes
-  useEffect(() => {
-    if (selected === null) return;
-    setMaterialsLoading(true);
-    getCourseMaterials(selected)
-      .then(setMaterials)
-      .catch(() => setMaterials([]))
-      .finally(() => setMaterialsLoading(false));
-  }, [selected]);
-
-  const selIndex = courses.findIndex(c => c.id === selected);
+  const selIndex = courses.findIndex(c => c.id === selectedCourseId);
   const selCourse = selIndex >= 0 ? courses[selIndex] : null;
   const selRow = selCourse ? courseToRow(selCourse, selIndex) : null;
 
@@ -524,12 +635,20 @@ export default function ClassesPage() {
     <div className="min-h-screen text-gray-900" style={{ backgroundColor: '#f8f9fa' }}>
       <AppTopBar activePage="Classes" />
 
+      {showCreateClass && (
+        <CreateClassModal
+          onClose={() => setShowCreateClass(false)}
+          onCreated={handleCourseCreated}
+        />
+      )}
+
       <div className="flex">
         <Sidebar
           courses={courses}
           isLoading={coursesLoading}
-          selectedId={selected}
+          selectedId={selectedCourseId}
           onSelect={setSelected}
+          onAdd={() => setShowCreateClass(true)}
         />
 
         <main className="flex-1 p-8 min-w-0 max-w-[1240px]">
@@ -559,7 +678,10 @@ export default function ClassesPage() {
               <button className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-lg border border-gray-200 bg-white text-xs font-semibold text-gray-900 hover:border-gray-300">
                 <IconFilter /> Filter
               </button>
-              <button className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-xs font-semibold">
+              <button
+                onClick={() => setShowCreateClass(true)}
+                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-xs font-semibold"
+              >
                 <IconPlus /> Add Class
               </button>
             </div>
@@ -586,7 +708,7 @@ export default function ClassesPage() {
           </div>
 
           {!coursesLoading && courses.length === 0 ? (
-            <EmptyState />
+            <EmptyState onAdd={() => setShowCreateClass(true)} />
           ) : (
             <>
               <section className="grid grid-cols-2 gap-4 mb-6">
@@ -598,7 +720,7 @@ export default function ClassesPage() {
                       <ClassCard
                         key={course.id}
                         c={courseToRow(course, i)}
-                        selected={selected === course.id}
+                        selected={selectedCourseId === course.id}
                         onSelect={() => setSelected(course.id)}
                         onOpen={() => navigate(`/classes/${course.code}`)}
                         onTutor={() => navigate('/ai-tutor', { state: { prompt: `Help me with ${course.code} - ${course.name}` } })}
@@ -606,7 +728,13 @@ export default function ClassesPage() {
                     ))
                 }
 
-                <article className="bg-[#fbfcfe] border border-dashed border-gray-200 rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer hover:border-[#023e8a] min-h-[340px]">
+                <article
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setShowCreateClass(true)}
+                  onKeyDown={e => e.key === 'Enter' && setShowCreateClass(true)}
+                  className="bg-[#fbfcfe] border border-dashed border-gray-200 rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer hover:border-[#023e8a] min-h-[340px]"
+                >
                   <div className="w-14 h-14 rounded-2xl bg-[#eaf0fb] text-[#023e8a] flex items-center justify-center mb-3">
                     <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.4}>
                       <path strokeLinecap="round" d="M12 5v14M5 12h14" />
