@@ -11,6 +11,14 @@ const CLASS_COLORS = ['#023e8a', '#0099B8', '#7C3AED', '#D97706', '#059669', '#D
 
 const ASSIGNMENT_TREND = [62, 65, 68, 64, 72, 70, 75, 78, 76, 82, 80, 85];
 
+const DEMO_RUBRIC = [
+  { name: 'Argument & thesis',   score: 82, max: 100, weight: 30, note: 'Clear thesis, but signposting drops off in §4–5.' },
+  { name: 'Evidence & sources',  score: 88, max: 100, weight: 25, note: 'Strong primary sources; consider one more counter-citation.' },
+  { name: 'Analysis depth',      score: 75, max: 100, weight: 25, note: 'Description outweighs analysis in two body paragraphs.' },
+  { name: 'Structure & clarity', score: 86, max: 100, weight: 10, note: 'Solid flow; tighten the conclusion.' },
+  { name: 'Referencing',         score: 90, max: 100, weight: 10, note: 'Harvard formatting consistent throughout.' },
+];
+
 // Static demo (keep one for showcase)
 const DEMO_FEEDBACK = {
   strengths: [
