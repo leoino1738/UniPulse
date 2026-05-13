@@ -43,4 +43,8 @@ export interface FeedbackCriterion {
   export async function listAllSubmissions(): Promise<SubmissionWithFeedback[]> {
     const res = await api.get('/api/feedback/all');
     return res.data;
+<<<<<<< HEAD
   }
+=======
+  }
+>>>>>>> c32e685c668c1c5c960e21e923a8e6c43d6e3825
