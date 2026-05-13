@@ -256,8 +256,6 @@ function PastSets() {
 
 function ResultsModal({ onClose }: { onClose: () => void }) {
   const score = 75;
-  const circumference = 2 * Math.PI * 56;
-  const offset = circumference * (1 - score / 100);
   return (
     <div onClick={onClose} className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div onClick={e => e.stopPropagation()} className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
