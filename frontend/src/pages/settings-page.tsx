@@ -125,7 +125,7 @@ export default function SettingsPage() {
 
   return (
     <div className="min-h-screen text-gray-900" style={{ backgroundColor: '#f8f9fa' }}>
-      <AppTopBar activePage="Settings" />
+      <AppTopBar activePage="Profile" />
 
       <div className="flex">
         <AppSidebar />

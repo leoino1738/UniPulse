@@ -1,8 +1,9 @@
-import { Link } from 'react-router-dom';
+import { useRef, useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 interface Props {
-  activePage?: 'Dashboard' | 'Classes' | 'Library' | 'AI Tutor' | 'Settings' | 'Calendar' | 'Mark' | 'Quiz' | 'Practice';
+  activePage?: 'Dashboard' | 'Classes' | 'Library' | 'AI Tutor' | 'Profile' | 'Calendar' | 'Mark' | 'Quiz' | 'Practice';
 }
 
 const TABS: { label: string; route: string }[] = [
@@ -24,9 +25,60 @@ function getInitials(name: string): string {
     .join('');
 }
 
+function IconUser() {
+  return (
+    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 7.5a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.25a7.5 7.5 0 1115 0" />
+    </svg>
+  );
+}
+
+function IconFiles() {
+  return (
+    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
+    </svg>
+  );
+}
+
+function IconSignOut() {
+  return (
+    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
+    </svg>
+  );
+}
+
 export default function AppTopBar({ activePage = 'Dashboard' }: Props) {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const initials = user ? getInitials(user.name) : '?';
+
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === 'Escape') setIsOpen(false);
+    }
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  async function handleSignOut() {
+    setIsOpen(false);
+    await logout();
+    navigate('/auth');
+  }
 
   return (
     <div className="sticky top-0 z-30 bg-white border-b border-gray-100" style={{ height: 64 }}>
@@ -80,12 +132,71 @@ export default function AppTopBar({ activePage = 'Dashboard' }: Props) {
             <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white" />
           </button>
 
-          <div
-            className="w-9 h-9 rounded-full text-white text-xs font-semibold flex items-center justify-center flex-shrink-0"
-            style={{ background: 'linear-gradient(135deg, #006AA3, #03045E)' }}
-          >
-            {initials}
-          </div>
+          {/* Avatar + dropdown */}
+          {user && (
+            <div className="relative" ref={dropdownRef}>
+              <button
+                onClick={() => setIsOpen(prev => !prev)}
+                className="w-9 h-9 rounded-full text-white text-xs font-semibold flex items-center justify-center flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-[#023e8a]/40 focus:ring-offset-2"
+                style={{ background: 'linear-gradient(135deg, #006AA3, #03045E)' }}
+                aria-label="Open profile menu"
+                aria-expanded={isOpen}
+              >
+                {initials}
+              </button>
+
+              {/* Dropdown */}
+              <div
+                className={`absolute top-12 right-0 w-60 bg-white rounded-2xl border border-gray-100 shadow-sm z-50 overflow-hidden transition-all duration-150 ease-out origin-top-right ${
+                  isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
+                }`}
+              >
+                {/* Header */}
+                <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100">
+                  <div
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-semibold flex-shrink-0"
+                    style={{ background: 'linear-gradient(135deg, #006AA3, #03045E)' }}
+                  >
+                    {initials}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-gray-900 truncate">{user.name}</p>
+                    <p className="text-xs text-gray-500 truncate">{user.email}</p>
+                  </div>
+                </div>
+
+                {/* Menu items */}
+                <div className="py-1">
+                  <Link
+                    to="/profile"
+                    onClick={() => setIsOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                  >
+                    <span className="text-gray-400"><IconUser /></span>
+                    Your Profile
+                  </Link>
+                  <Link
+                    to="/library"
+                    onClick={() => setIsOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                  >
+                    <span className="text-gray-400"><IconFiles /></span>
+                    My Files
+                  </Link>
+                </div>
+
+                <div className="border-t border-gray-100 py-1">
+                  <button
+                    onClick={handleSignOut}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors"
+                  >
+                    <IconSignOut />
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
