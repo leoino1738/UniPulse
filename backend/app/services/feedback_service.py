@@ -1,10 +1,34 @@
 import logging
+import io
 from fastapi import HTTPException, UploadFile
 from sqlmodel import Session, select
 from models.submission import AssignmentFeedback, AssignmentSubmission, FeedbackCriteriaScore, FeedbackCriterion
 from services.ai.feedback_generator import generate_feedback
 
 logger = logging.getLogger(__name__)
+
+def extract_text_from_file(file_bytes: bytes, filename: str) -> str:
+    ext = filename.lower().split('.')[-1]
+    if ext == 'pdf':
+        try:
+            import pdfplumber
+            with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
+                return '\n'.join(page.extract_text() or '' for page in pdf.pages)
+        except Exception as e:
+            logger.error(f"PDF extraction failed: {e}")
+            raise HTTPException(status_code=400, detail="Could not extract text from PDF.")
+    elif ext == 'docx':
+        try:
+            from docx import Document
+            doc = Document(io.BytesIO(file_bytes))
+            return '\n'.join(p.text for p in doc.paragraphs if p.text.strip())
+        except Exception as e:
+            logger.error(f"DOCX extraction failed: {e}")
+            raise HTTPException(status_code=400, detail="Could not extract text from DOCX.")
+    elif ext == 'txt':
+        return file_bytes.decode('utf-8', errors='ignore')
+    else:
+        raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}")
 
 class FeedbackService:
     def __init__(self, db: Session):
@@ -17,9 +41,16 @@ class FeedbackService:
         file: UploadFile | None,
         text_content: str | None,
         user_id: int,
+        rubric: str | None = None,
     ) -> dict:
+        # Extract text from file if provided
+        if file and file.filename:
+            file_bytes = await file.read()
+            text_content = extract_text_from_file(file_bytes, file.filename)
+            logger.info(f"Extracted {len(text_content)} chars from {file.filename}")
+
         if not text_content:
-            raise HTTPException(status_code=400, detail="Please provide text content for marking.")
+            raise HTTPException(status_code=400, detail="Provide either a file or text content.")
 
         submission = AssignmentSubmission(
             user_id=user_id,
@@ -32,7 +63,7 @@ class FeedbackService:
         self.db.refresh(submission)
 
         try:
-            ai_result = generate_feedback(text_content, title)
+            ai_result = generate_feedback(text_content, title, rubric=rubric)
 
             feedback = AssignmentFeedback(
                 submission_id=submission.id,
@@ -74,6 +105,8 @@ class FeedbackService:
                     ).all()
                 ],
             }
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error(f"AI feedback failed: {e}")
             raise HTTPException(status_code=500, detail=f"AI marking failed: {str(e)}")

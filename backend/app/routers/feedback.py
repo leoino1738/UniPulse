@@ -15,6 +15,7 @@ async def submit_assignment(
     title: Annotated[str, Form()],
     file: UploadFile = File(None),
     text_content: Annotated[str | None, Form()] = None,
+    rubric: Annotated[str | None, Form()] = None,
     current_user: Annotated[User, Depends(get_current_user)] = None,
     db: Annotated[Session, Depends(get_session)] = None,
 ):
@@ -24,6 +25,7 @@ async def submit_assignment(
         file=file,
         text_content=text_content,
         user_id=current_user.id,
+        rubric=rubric,
     )
 
 @router.get('/all')
