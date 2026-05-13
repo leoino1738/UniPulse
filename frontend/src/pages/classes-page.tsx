@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
+import AppSidebar from '../components/AppSidebar';
 import { useCourseMaterials, useCourses } from '../hooks/useCourses';
 import {
   Course,
@@ -146,78 +147,6 @@ function IconDoc()         { return <svg className="w-3.5 h-3.5" fill="none" vie
 function IconCheckBig()    { return <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 12l5 5L20 7" /></svg>; }
 function IconBook()        { return <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z" /><path d="M4 19.5V21h16v-4" /></svg>; }
 function IconFilter()      { return <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M3 6h18M6 12h12M10 18h4" /></svg>; }
-
-// --- Sidebar ---
-
-function Sidebar({
-  courses,
-  isLoading,
-  selectedId,
-  onSelect,
-  onAdd,
-}: {
-  courses: Course[];
-  isLoading: boolean;
-  selectedId: number | null;
-  onSelect: (id: number) => void;
-  onAdd: () => void;
-}) {
-  return (
-    <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white">
-      <div className="p-4">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">My Classes</p>
-          <button
-            onClick={onAdd}
-            className="text-[#023e8a] hover:bg-[#023e8a]/10 px-2 py-1 rounded text-xs font-semibold flex items-center gap-1"
-          >
-            <IconPlus /> Add
-          </button>
-        </div>
-        <div className="space-y-1.5">
-          {isLoading ? (
-            Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-14 rounded-lg bg-gray-100 animate-pulse" />
-            ))
-          ) : (
-            courses.map((c, i) => {
-              const color = CLASS_COLORS[i % CLASS_COLORS.length];
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => onSelect(c.id)}
-                  className={`w-full flex items-stretch rounded-lg overflow-hidden text-left transition-colors ${
-                    selectedId === c.id ? 'bg-gray-50' : 'hover:bg-gray-50'
-                  }`}
-                >
-                  <span className="w-1 flex-shrink-0" style={{ background: color }} />
-                  <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
-                    <p className="text-xs text-gray-500 truncate">{c.name}</p>
-                  </div>
-                </button>
-              );
-            })
-          )}
-        </div>
-
-        <button className="mt-4 w-full flex items-center justify-between px-2 py-2 text-xs font-semibold tracking-widest text-gray-400 uppercase hover:text-gray-600">
-          <span>Semester 1 · 2025</span>
-          <IconChevronDown />
-        </button>
-
-        <div className="mt-4 pt-4 border-t border-gray-100 space-y-1">
-          <Link to="/calendar" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm cursor-pointer">
-            <IconCalendar /> Calendar
-          </Link>
-          <Link to="/settings" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm cursor-pointer">
-            <IconSettings /> Settings
-          </Link>
-        </div>
-      </div>
-    </aside>
-  );
-}
 
 // --- Class card ---
 
@@ -711,13 +640,7 @@ export default function ClassesPage() {
       )}
 
       <div className="flex">
-        <Sidebar
-          courses={courses}
-          isLoading={coursesLoading}
-          selectedId={selectedCourseId}
-          onSelect={setSelected}
-          onAdd={() => setShowCreateClass(true)}
-        />
+        <AppSidebar selectedCourseId={selectedCourseId} onSelectCourse={setSelected} />
 
         <main className="flex-1 p-8 min-w-0 max-w-[1240px]">
           <div className="flex items-center justify-between gap-4 flex-wrap mb-5">

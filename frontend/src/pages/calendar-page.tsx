@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
+import AppSidebar from '../components/AppSidebar';
 import { useCourses, useCalendarEvents } from '../hooks/useCourses';
 import { createCalendarEvent, deleteCalendarEvent, listCalendarEvents } from '../services/course-service';
 import type { Course } from '../services/course-service';
@@ -30,84 +31,6 @@ function IconSettings()     { return <svg className="w-4 h-4" fill="none" viewBo
 function IconChevronLeft()  { return <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>; }
 function IconChevronRight() { return <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>; }
 function IconX()            { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>; }
-
-function Sidebar({
-  courses,
-  events,
-}: {
-  courses: Course[];
-  events: ReturnType<typeof useCalendarEvents>['events'];
-}) {
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-
-  // Find next upcoming event per course
-  const nextEventByCourse = useMemo(() => {
-    const map: Record<number, { title: string; date: Date; color: string }> = {};
-    events.forEach(ev => {
-      const d = new Date(ev.date);
-      if (!ev.course_id || d < now) return;
-      if (!map[ev.course_id] || d < map[ev.course_id].date) {
-        map[ev.course_id] = {
-          title: ev.title,
-          date: d,
-          color: EVENT_TYPE_COLORS[ev.event_type] ?? '#6B7280',
-        };
-      }
-    });
-    return map;
-  }, [events]);
-
-  function formatDueLabel(date: Date): string {
-    const diff = Math.ceil((date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    if (diff === 0) return 'Today';
-    if (diff === 1) return 'Tomorrow';
-    if (diff <= 6) return days[date.getDay()];
-    return date.toLocaleDateString('default', { month: 'short', day: 'numeric' });
-  }
-
-  return (
-    <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white">
-      <div className="p-4">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">My Classes</p>
-        </div>
-        <div className="space-y-1.5">
-          {courses.map((c, idx) => {
-            const color = COURSE_COLORS[idx % COURSE_COLORS.length];
-            const next = nextEventByCourse[c.id];
-            return (
-              <button key={c.id} className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 text-left transition-colors">
-                <span className="w-1 flex-shrink-0" style={{ background: color }} />
-                <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
-                  </div>
-                  <p className="text-xs text-gray-500 truncate">{c.name}</p>
-                  {next && (
-                    <p className="text-[11px] mt-1 inline-flex items-center gap-1 font-medium" style={{ color: next.color }}>
-                      <span className="w-1 h-1 rounded-full" style={{ background: next.color }} />
-                      {next.title} — {formatDueLabel(next.date)}
-                    </p>
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-4 pt-4 border-t border-gray-100 space-y-1">
-          <Link to="/calendar" className="flex items-center gap-3 px-2 py-2 rounded-lg bg-[#023e8a]/10 text-[#023e8a] text-sm font-semibold cursor-pointer">
-            <IconCalendar /> Calendar
-          </Link>
-          <Link to="/settings" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm cursor-pointer">
-            <IconSettings /> Settings
-          </Link>
-        </div>
-      </div>
-    </aside>
-  );
-}
 
 function AddEventModal({
   courses,
@@ -285,7 +208,7 @@ export default function CalendarPage() {
       )}
 
       <div className="flex">
-        <Sidebar courses={courses} events={events} />
+        <AppSidebar />
 
         <main className="flex-1 p-8 min-w-0 max-w-[1400px]">
           <div className="flex items-center justify-between gap-4 flex-wrap mb-5">

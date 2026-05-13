@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import AppTopBar from '../components/AppTopBar';
+import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';
 import {
   generateQuestions,
@@ -16,7 +16,6 @@ import type {
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const CLASS_COLORS = ['#023e8a', '#0099B8', '#7C3AED', '#D97706', '#059669', '#DC2626', '#0891B2'];
 
 const DIFFICULTY_STYLES = {
   easy:   { bg: 'bg-green-50',  text: 'text-green-700',  label: 'Easy' },
@@ -29,9 +28,6 @@ const QUESTION_COUNTS = [5, 10, 15, 20];
 // ─── Icons ───────────────────────────────────────────────────────────────────
 
 function IconPlus()       { return <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path d="M12 5v14M5 12h14" /></svg>; }
-function IconChevronDown(){ return <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>; }
-function IconCalendar()   { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>; }
-function IconSettings()   { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.108 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.272-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.929-.78.165-.398.143-.854-.107-1.204l-.527-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>; }
 function IconSparkle()    { return <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l2.5 7.5L22 11l-7.5 2.5L12 21l-2.5-7.5L2 11l7.5-2.5z" /></svg>; }
 function IconClock()      { return <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>; }
 function IconCheck()      { return <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M9 11l3 3 8-8" /></svg>; }
@@ -39,42 +35,6 @@ function IconArrowRight() { return <svg className="w-3 h-3" viewBox="0 0 24 24" 
 function IconClose()      { return <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}><path d="M6 6l12 12M18 6L6 18" /></svg>; }
 function IconCheckLg()    { return <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7}><path d="M9 11l3 3 8-8" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>; }
 function IconRetry()      { return <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>; }
-
-// ─── Sidebar ─────────────────────────────────────────────────────────────────
-
-function Sidebar({ courses }: { courses: Course[] }) {
-  return (
-    <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white">
-      <div className="p-4">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">My Classes</p>
-        </div>
-        <div className="space-y-1.5">
-          {courses.length === 0 && <p className="text-xs text-gray-400 px-2 py-1">No classes yet</p>}
-          {courses.map((c, i) => {
-            const color = CLASS_COLORS[i % CLASS_COLORS.length];
-            return (
-              <button key={c.id} className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 text-left transition-colors">
-                <span className="w-1 flex-shrink-0" style={{ background: color }} />
-                <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
-                  <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
-                  <p className="text-xs text-gray-500 truncate">{c.name}</p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-        <button className="mt-4 w-full flex items-center justify-between px-2 py-2 text-xs font-semibold tracking-widest text-gray-400 uppercase hover:text-gray-600">
-          <span>Semester 1 · 2025</span><IconChevronDown />
-        </button>
-        <div className="mt-4 pt-4 border-t border-gray-100 space-y-1">
-          <Link to="/calendar" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm"><IconCalendar /> Calendar</Link>
-          <Link to="/settings" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm"><IconSettings /> Settings</Link>
-        </div>
-      </div>
-    </aside>
-  );
-}
 
 // ─── Create Quiz Modal ────────────────────────────────────────────────────────
 
@@ -432,7 +392,7 @@ export default function QuizzesPage() {
     <div className="min-h-screen text-gray-900" style={{ backgroundColor: '#f8f9fa' }}>
       <AppTopBar activePage="Quiz" />
       <div className="flex">
-        <Sidebar courses={courses} />
+        <AppSidebar />
         <main className="flex-1 p-8 min-w-0 max-w-[1400px]">
 
           {/* Header */}

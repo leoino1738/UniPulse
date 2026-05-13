@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
+import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';
 import { Course } from '../services/course-service';
 
@@ -22,74 +23,6 @@ function IconShield()      { return <svg className="w-5 h-5" fill="none" viewBox
 function IconUpload()      { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7}><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>; }
 function IconChat()        { return <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12.76c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.184-4.183a1.14 1.14 0 01.778-.332 48.294 48.294 0 005.83-.498c1.585-.233 2.708-1.626 2.708-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" /></svg>; }
 function IconClock()       { return <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><circle cx="12" cy="12" r="9" /><path strokeLinecap="round" d="M12 7v5l3 2" /></svg>; }
-
-// --- Sidebar ---
-
-function Sidebar({
-  courses,
-  isLoading,
-  onSelect,
-}: {
-  courses: Course[];
-  isLoading: boolean;
-  onSelect: (id: number) => void;
-}) {
-  return (
-    <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white">
-      <div className="p-4">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">My Classes</p>
-          <button className="text-[#023e8a] hover:bg-[#023e8a]/10 px-2 py-1 rounded text-xs font-semibold flex items-center gap-1">
-            <IconPlus /> Add
-          </button>
-        </div>
-        <div className="space-y-1.5">
-          {isLoading ? (
-            Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-14 rounded-lg bg-gray-100 animate-pulse" />
-            ))
-          ) : courses.length === 0 ? (
-            <p className="text-xs text-gray-400 px-2 py-3">No classes yet</p>
-          ) : (
-            courses.map((c, i) => {
-              const color = CLASS_COLORS[i % CLASS_COLORS.length];
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => onSelect(c.id)}
-                  className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 text-left group transition-colors"
-                >
-                  <span className="w-1 flex-shrink-0" style={{ background: color }} />
-                  <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
-                    <p className="text-xs text-gray-500 truncate">{c.name}</p>
-                  </div>
-                </button>
-              );
-            })
-          )}
-        </div>
-
-        <button className="mt-4 w-full flex items-center justify-between px-2 py-2 text-xs font-semibold tracking-widest text-gray-400 uppercase hover:text-gray-600">
-          <span>Semester 1 · 2025</span>
-          <IconChevronDown />
-        </button>
-
-        <div className="mt-4 pt-4 border-t border-gray-100 space-y-1">
-          <Link to="/calendar" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm cursor-pointer">
-            <IconCalendar /> Calendar
-          </Link>
-          <Link
-            to="/settings"
-            className="flex items-center gap-3 px-2 py-2 rounded-lg bg-[#023e8a]/10 text-[#023e8a] text-sm font-semibold cursor-pointer"
-          >
-            <IconSettings /> Settings
-          </Link>
-        </div>
-      </div>
-    </aside>
-  );
-}
 
 // --- Reusable components ---
 
@@ -195,11 +128,7 @@ export default function SettingsPage() {
       <AppTopBar activePage="Settings" />
 
       <div className="flex">
-        <Sidebar
-          courses={courses}
-          isLoading={coursesLoading}
-          onSelect={(id) => navigate('/classes', { state: { courseId: id } })}
-        />
+        <AppSidebar />
 
         <main className="flex-1 p-8 min-w-0 max-w-[1180px]">
 
