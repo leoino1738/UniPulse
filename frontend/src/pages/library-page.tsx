@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
+import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';
 import { Course, CourseMaterial, getCourseMaterials } from '../services/course-service';
 
@@ -45,7 +46,7 @@ function IconEdit()   { return <svg className="w-3.5 h-3.5" fill="none" viewBox=
 function IconX()      { return <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>; }
 function IconPlus()   { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>; }
 function IconCalendar() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>; }
-function IconUser() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 7.5a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.25a7.5 7.5 0 1115 0" /></svg>; }
+function IconSettings() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.108 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.272-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.929-.78.165-.398.143-.854-.107-1.204l-.527-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>; }
 
 // ─── Status pill ─────────────────────────────────────────────────────────────
 
@@ -274,59 +275,6 @@ function CourseSection({
   );
 }
 
-// ─── Sidebar ─────────────────────────────────────────────────────────────────
-
-function Sidebar({ courses, isLoading }: { courses: Course[]; isLoading: boolean }) {
-  return (
-    <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white h-full">
-      <div className="p-4">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">My Classes</p>
-          <button className="text-[#023e8a] hover:bg-[#023e8a]/10 px-2 py-1 rounded text-xs font-semibold flex items-center gap-1">
-            <IconPlus /> Add
-          </button>
-        </div>
-        <div className="space-y-1.5">
-          {isLoading ? (
-            Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-14 rounded-lg bg-gray-100 animate-pulse" />
-            ))
-          ) : courses.length === 0 ? (
-            <p className="text-xs text-gray-400 px-2 py-3">No classes yet</p>
-          ) : (
-            courses.map((c, i) => {
-              const color = CLASS_COLORS[i % CLASS_COLORS.length];
-              return (
-                <div key={c.id} className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 transition-colors cursor-default">
-                  <span className="w-1 flex-shrink-0" style={{ background: color }} />
-                  <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
-                    <p className="text-xs text-gray-500 truncate">{c.name}</p>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        <button className="mt-4 w-full flex items-center justify-between px-2 py-2 text-xs font-semibold tracking-widest text-gray-400 uppercase hover:text-gray-600">
-          <span>Semester 1 · 2025</span>
-          <IconChevronDownSm />
-        </button>
-
-        <div className="mt-4 pt-4 border-t border-gray-100 space-y-1">
-          <Link to="/calendar" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm">
-            <IconCalendar /> Calendar
-          </Link>
-          <Link to="/profile" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm">
-            <IconUser /> Profile
-          </Link>
-        </div>
-      </div>
-    </aside>
-  );
-}
-
 // ─── Empty state ─────────────────────────────────────────────────────────────
 
 function EmptyState() {
@@ -390,7 +338,7 @@ export default function LibraryPage() {
       <AppTopBar activePage="Library" />
 
       <div className="flex" style={{ minHeight: 'calc(100vh - 64px)' }}>
-        <Sidebar courses={courses} isLoading={coursesLoading} />
+        <AppSidebar />
 
         <main className="flex-1 px-8 py-7 min-w-0">
           {/* Page header */}

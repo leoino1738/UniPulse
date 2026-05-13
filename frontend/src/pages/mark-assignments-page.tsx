@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
+import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';
 import { submitForMarking, listAllSubmissions } from '../services/course-service';
 import type { FeedbackResponse, SubmissionWithFeedback } from '../services/course-service';
@@ -373,51 +374,6 @@ function SubmitModal({
   );
 }
 
-// ─── Sidebar ─────────────────────────────────────────────────────────────────
-
-function Sidebar({ courses, isLoading }: { courses: { id: number; code: string; name: string }[]; isLoading: boolean }) {
-  return (
-    <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white h-full">
-      <div className="p-4">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">My Classes</p>
-        </div>
-        <div className="space-y-1.5">
-          {isLoading ? (
-            Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-14 rounded-lg bg-gray-100 animate-pulse" />)
-          ) : courses.length === 0 ? (
-            <p className="text-xs text-gray-400 px-2 py-3">No classes yet</p>
-          ) : (
-            courses.map((c, i) => {
-              const color = CLASS_COLORS[i % CLASS_COLORS.length];
-              return (
-                <div key={c.id} className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 transition-colors cursor-default">
-                  <span className="w-1 flex-shrink-0" style={{ background: color }} />
-                  <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
-                    <p className="text-xs text-gray-500 truncate">{c.name}</p>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-        <button className="mt-4 w-full flex items-center justify-between px-2 py-2 text-xs font-semibold tracking-widest text-gray-400 uppercase hover:text-gray-600">
-          <span>Semester 1 · 2025</span><IconChevronDownSm />
-        </button>
-        <div className="mt-4 pt-4 border-t border-gray-100 space-y-1">
-          <Link to="/calendar" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm">
-            <IconCalendar /> Calendar
-          </Link>
-          <Link to="/profile" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm">
-            <IconUser /> Profile
-          </Link>
-        </div>
-      </div>
-    </aside>
-  );
-}
-
 // ─── Hero ─────────────────────────────────────────────────────────────────────
 
 function MarkingHero({ onSubmit, totalCount }: { onSubmit: () => void; totalCount: number }) {
@@ -593,7 +549,7 @@ export default function MarkAssignmentsPage() {
     <div className="min-h-screen bg-[#f8f9fa]">
       <AppTopBar activePage="Mark" />
       <div className="flex" style={{ minHeight: 'calc(100vh - 64px)' }}>
-        <Sidebar courses={courses} isLoading={coursesLoading} />
+        <AppSidebar />
         <main className="flex-1 px-8 py-7 min-w-0">
           <div className="flex items-end justify-between mb-5 flex-wrap gap-4">
             <div>
