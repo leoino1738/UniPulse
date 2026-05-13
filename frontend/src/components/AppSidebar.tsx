@@ -47,6 +47,8 @@ export default function AppSidebar({ selectedCourseId = null, onSelectCourse, on
   }, [events]);
 
   function formatDueLabel(date: Date): string {
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
     const diff = Math.ceil((date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     if (diff === 0) return 'Today';
