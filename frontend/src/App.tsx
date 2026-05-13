@@ -7,7 +7,7 @@ import LandingPage from './pages/landing-page';
 import PricingPage from './pages/pricing-page';
 import MaterialsPage from './pages/materials-page';
 import AITutorPage from './pages/ai-tutor-page';
-import SettingsPage from './pages/settings-page';
+import ProfilePage from './pages/profile-page';
 import ClassesPage from './pages/classes-page';
 import ClassDetailPage from './pages/class-detail-page';
 import CalendarPage from './pages/calendar-page';
@@ -88,13 +88,14 @@ export default function App() {
           />
           
           <Route
-            path="/settings"
+            path="/profile"
             element={
               <ProtectedRoute>
-                <SettingsPage />
+                <ProfilePage />
               </ProtectedRoute>
             }
           />
+          <Route path="/settings" element={<Navigate to="/profile" replace />} />
 
           <Route
             path="/library"
