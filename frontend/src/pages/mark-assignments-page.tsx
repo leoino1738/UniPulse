@@ -310,17 +310,34 @@ function SubmitModal({
   const [courseId, setCourseId] = useState<number>(courses[0]?.id ?? 1);
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
+  const [rubric, setRubric] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [inputMode, setInputMode] = useState<'text' | 'file'>('text');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim() || !text.trim()) { setError('Please fill in all fields.'); return; }
+    if (!title.trim()) { setError('Please enter a title.'); return; }
+    if (inputMode === 'text' && !text.trim()) { setError('Please paste your assignment text.'); return; }
+    if (inputMode === 'file' && !file) { setError('Please upload a file.'); return; }
     setSubmitting(true);
     setError('');
     try {
-      const res = await submitForMarking({ course_id: courseId, title, text_content: text });
-      onSubmitted(res, title, courseId);
+      const form = new FormData();
+      form.append('course_id', String(courseId));
+      form.append('title', title);
+      if (rubric.trim()) form.append('rubric', rubric);
+      if (inputMode === 'file' && file) {
+        form.append('file', file);
+      } else {
+        form.append('text_content', text);
+      }
+      const res = await import('axios').then(({ default: axios }) =>
+        axios.post('/api/feedback/submit', form, { withCredentials: true })
+      );
+      const course = courses.find(c => c.id === courseId);
+      onSubmitted(res.data, title, courseId);
       onClose();
     } catch {
       setError('Failed to submit. Please try again.');
@@ -330,16 +347,17 @@ function SubmitModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden">
+    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+      onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div>
             <h2 className="text-xl font-extrabold text-gray-900">Submit for AI marking</h2>
-            <p className="text-sm text-gray-500 mt-0.5">Paste your assignment text and get rubric-aligned feedback in ~30 seconds.</p>
+            <p className="text-sm text-gray-500 mt-0.5">Upload a file or paste text — get rubric-aligned feedback in ~30 seconds.</p>
           </div>
           <button onClick={onClose} className="w-8 h-8 rounded-lg bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600"><IconClose /></button>
         </div>
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-[10px] font-bold tracking-widest text-gray-400 uppercase block mb-2">Course</label>
@@ -355,14 +373,59 @@ function SubmitModal({
                 className="w-full h-10 px-3 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#023e8a]/20" />
             </div>
           </div>
+
+          {/* Input mode toggle */}
           <div>
-            <label className="text-[10px] font-bold tracking-widest text-gray-400 uppercase block mb-2">Assignment text</label>
-            <textarea required value={text} onChange={e => setText(e.target.value)}
-              placeholder="Paste your assignment text here…"
-              rows={12}
-              className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#023e8a]/20 resize-none" />
-            <p className="text-[11px] text-gray-400 mt-1">{text.trim().split(/\s+/).filter(Boolean).length} words</p>
+            <label className="text-[10px] font-bold tracking-widest text-gray-400 uppercase block mb-2">Assignment</label>
+            <div className="inline-flex bg-gray-100 rounded-lg p-1 gap-1 mb-3">
+              <button type="button" onClick={() => setInputMode('text')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${inputMode === 'text' ? 'bg-white text-[#023e8a] shadow-sm' : 'text-gray-500'}`}>
+                Paste text
+              </button>
+              <button type="button" onClick={() => setInputMode('file')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${inputMode === 'file' ? 'bg-white text-[#023e8a] shadow-sm' : 'text-gray-500'}`}>
+                Upload file
+              </button>
+            </div>
+
+            {inputMode === 'text' ? (
+              <div>
+                <textarea value={text} onChange={e => setText(e.target.value)}
+                  placeholder="Paste your assignment text here…"
+                  rows={8}
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#023e8a]/20 resize-none" />
+                <p className="text-[11px] text-gray-400 mt-1">{text.trim().split(/\s+/).filter(Boolean).length} words</p>
+              </div>
+            ) : (
+              <label className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-xl cursor-pointer transition-colors ${file ? 'border-[#023e8a] bg-[#023e8a]/5' : 'border-gray-200 hover:border-[#023e8a]/50 bg-gray-50'}`}>
+                <input type="file" accept=".pdf,.docx,.txt" className="hidden"
+                  onChange={e => setFile(e.target.files?.[0] ?? null)} />
+                {file ? (
+                  <div className="text-center">
+                    <p className="text-sm font-semibold text-[#023e8a]">{file.name}</p>
+                    <p className="text-xs text-gray-400 mt-1">{(file.size / 1024).toFixed(0)} KB · click to change</p>
+                  </div>
+                ) : (
+                  <div className="text-center">
+                    <p className="text-sm font-semibold text-gray-700">Drop file here or click to upload</p>
+                    <p className="text-xs text-gray-400 mt-1">PDF, DOCX, TXT</p>
+                  </div>
+                )}
+              </label>
+            )}
           </div>
+
+          {/* Rubric */}
+          <div>
+            <label className="text-[10px] font-bold tracking-widest text-gray-400 uppercase block mb-2">
+              Rubric / requirements <span className="normal-case font-normal text-gray-400">(optional)</span>
+            </label>
+            <textarea value={rubric} onChange={e => setRubric(e.target.value)}
+              placeholder="Paste your assignment rubric or marking criteria here. The AI will mark against these specific requirements…"
+              rows={4}
+              className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#023e8a]/20 resize-none" />
+          </div>
+
           {error && <p className="text-sm text-red-500">{error}</p>}
           <div className="flex items-center justify-between pt-1">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#023e8a]">
