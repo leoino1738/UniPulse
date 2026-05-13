@@ -447,8 +447,8 @@ function SubmitModal({
 
 // ─── Hero ─────────────────────────────────────────────────────────────────────
 
-function MarkingHero({ onSubmit, totalCount }: { onSubmit: () => void; totalCount: number }) {
-  const data = ASSIGNMENT_TREND;
+function MarkingHero({ onSubmit, totalCount, scores }: { onSubmit: () => void; totalCount: number; scores: number[] }) {
+  const data = scores.length >= 2 ? scores : ASSIGNMENT_TREND;
   const last = data[data.length - 1];
   const prev = data[data.length - 2];
   const delta = last - prev;
@@ -470,8 +470,12 @@ function MarkingHero({ onSubmit, totalCount }: { onSubmit: () => void; totalCoun
         <div>
           <p className="text-xs font-semibold tracking-widest opacity-70 uppercase mb-2">Assignment Feedback Engine</p>
           <h1 className="text-2xl font-extrabold leading-tight">Your AI-marked average is climbing.</h1>
-          <p className="text-sm opacity-80 mt-2 max-w-lg">Across {data.length} marked drafts this semester, your average rose from <strong>{data[0]}%</strong> to <strong>{last}%</strong>.</p>
-          <div className="flex items-center gap-5 mt-5">
+          <p className="text-sm opacity-80 mt-2 max-w-lg">
+            {scores.length >= 2
+              ? <>Across {data.length} marked drafts, your average rose from <strong>{data[0]}%</strong> to <strong>{last}%</strong>.</>
+              : <>Submit your first assignment to see your progress here.</>
+            }
+          </p>          <div className="flex items-center gap-5 mt-5">
             <div><p className="text-[10px] font-semibold tracking-widest opacity-60 uppercase">Latest</p><p className="text-2xl font-extrabold mt-0.5">{last}%</p></div>
             <div className="w-px h-9 bg-white/20" />
             <div><p className="text-[10px] font-semibold tracking-widest opacity-60 uppercase">vs. prev</p><p className="text-2xl font-extrabold mt-0.5 text-[#A5E6F3]">+{delta}</p></div>
@@ -608,6 +612,10 @@ export default function MarkAssignmentsPage() {
 
   const allCards: Card[] = [demoCard, ...realCards];
   const selected = allCards.find(c => c.id === selectedId);
+  const realScores = submissions
+    .filter(s => s.overall_score != null)
+    .sort((a, b) => a.submission_id - b.submission_id)
+    .map(s => Math.round(s.overall_score! * 10));
 
   async function handleSubmitted() {
     const fresh = await listAllSubmissions();
@@ -634,8 +642,7 @@ export default function MarkAssignmentsPage() {
             </div>
           </div>
 
-          <MarkingHero onSubmit={() => setShowSubmit(true)} totalCount={realCards.length} />
-
+          <MarkingHero onSubmit={() => setShowSubmit(true)} totalCount={realCards.length} scores={realScores} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
             {allCards.map(c => (
               <AssignmentCard key={c.id} card={c} active={c.id === selectedId} onSelect={() => setSelectedId(c.id)} />
