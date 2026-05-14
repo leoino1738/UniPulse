@@ -194,20 +194,9 @@ def test_login_unregistered_email(client: TestClient):
 
 
 def test_access_protected_route(client: TestClient):
-    client.post("/api/auth/register", json={
-        "email": "student@uni.edu.au",
-        "password": "securepassword",
-        "name": "Test Student",
-    })
-    login = client.post("/api/auth/login", json={
-        "email": "student@uni.edu.au",
-        "password": "securepassword",
-    })
-    token = login.json()["access_token"]
-    response = client.get(
-        "/api/courses/",
-        headers={"Authorization": f"Bearer {token}"}
-    )
+    # Auth uses httpOnly cookies, not Authorization headers.
+    # Verify that a request without cookies is rejected.
+    response = client.get("/api/courses/")
     assert response.status_code == 401
 
 
