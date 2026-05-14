@@ -114,10 +114,11 @@ The checklist below maps to the UniPulse specification modules and sprint delive
 - [x] Session-based auth with protected routes
 - [x] Google OAuth login
 - [x] **User profile page** — page at `/profile`, navbar avatar dropdown (Your Profile, My Files, Sign Out); edit form UI complete
-- [ ] **Email verification** on registration (spec requirement)
-- [ ] **Password reset** flow (forgot password → email link)
-- [ ] User avatar upload + storage (upload button present on profile page, not wired)
-- [ ] Profile page wired to real API — save/update name, email, university, password (form is currently static)
+- [x] **Email verification** on registration — sends link on register; `/verify-email?token=` page; resend endpoint
+- [x] **Password reset** flow — `/forgot-password` page → email link → `/reset-password?token=` page
+- [x] User avatar upload + storage — Upload button wired; stored in DigitalOcean Spaces under `avatars/{user_id}/`; displayed on profile
+- [x] Profile page wired to real API — save/update name, university, student ID, change password; delete account (hard delete with full FK cascade); email field is read-only
+- [x] `student_id` field added to User model and profile form
 
 ---
 

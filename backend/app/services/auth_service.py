@@ -11,8 +11,14 @@ from sqlmodel import Session, select
 
 from config import settings
 from models.base import get_session
+from models.calendar import CalendarEvent
+from models.content import Chunk, CourseMaterial, Summary, Topic, Transcript, TranscriptSegment
+from models.course import Course
 from models.email_verification_token import EmailVerificationToken
+from models.enrollment import Enrollment
 from models.password_reset_token import PasswordResetToken
+from models.question import GeneratedQuestion, QuestionSet, UserAttempt
+from models.submission import AssignmentFeedback, AssignmentSubmission, FeedbackCriteriaScore
 from models.user import User
 from schemas.auth_schemas import (
     ChangePasswordRequest,
@@ -167,10 +173,66 @@ class AuthService:
         return avatar_url
 
     def delete_account(self, user: User) -> None:
-        for token in self.db.exec(select(EmailVerificationToken).where(EmailVerificationToken.user_id == user.id)).all():
-            self.db.delete(token)
-        for token in self.db.exec(select(PasswordResetToken).where(PasswordResetToken.user_id == user.id)).all():
-            self.db.delete(token)
+        uid = user.id
+
+        # User's own submissions (children first)
+        for sub in self.db.exec(select(AssignmentSubmission).where(AssignmentSubmission.user_id == uid)).all():
+            fb = self.db.exec(select(AssignmentFeedback).where(AssignmentFeedback.submission_id == sub.id)).first()
+            if fb:
+                for score in self.db.exec(select(FeedbackCriteriaScore).where(FeedbackCriteriaScore.feedback_id == fb.id)).all():
+                    self.db.delete(score)
+                self.db.delete(fb)
+            self.db.delete(sub)
+
+        for r in self.db.exec(select(UserAttempt).where(UserAttempt.user_id == uid)).all():
+            self.db.delete(r)
+        for r in self.db.exec(select(CalendarEvent).where(CalendarEvent.user_id == uid)).all():
+            self.db.delete(r)
+        for r in self.db.exec(select(Enrollment).where(Enrollment.user_id == uid)).all():
+            self.db.delete(r)
+
+        # Courses owned by user — cascade all content including other users' data
+        for course in self.db.exec(select(Course).where(Course.owner_id == uid)).all():
+            cid = course.id
+            for mat in self.db.exec(select(CourseMaterial).where(CourseMaterial.course_id == cid)).all():
+                mid = mat.id
+                for gq in self.db.exec(select(GeneratedQuestion).where(GeneratedQuestion.source_material_id == mid)).all():
+                    for ua in self.db.exec(select(UserAttempt).where(UserAttempt.question_id == gq.id)).all():
+                        self.db.delete(ua)
+                    self.db.delete(gq)
+                for r in self.db.exec(select(Transcript).where(Transcript.material_id == mid)).all():
+                    self.db.delete(r)
+                for r in self.db.exec(select(TranscriptSegment).where(TranscriptSegment.material_id == mid)).all():
+                    self.db.delete(r)
+                for r in self.db.exec(select(Topic).where(Topic.material_id == mid)).all():
+                    self.db.delete(r)
+                for r in self.db.exec(select(Summary).where(Summary.material_id == mid)).all():
+                    self.db.delete(r)
+                for r in self.db.exec(select(Chunk).where(Chunk.material_id == mid)).all():
+                    self.db.delete(r)
+                self.db.delete(mat)
+            for r in self.db.exec(select(QuestionSet).where(QuestionSet.course_id == cid)).all():
+                self.db.delete(r)
+            for r in self.db.exec(select(GeneratedQuestion).where(GeneratedQuestion.course_id == cid)).all():
+                self.db.delete(r)
+            for sub in self.db.exec(select(AssignmentSubmission).where(AssignmentSubmission.course_id == cid)).all():
+                fb = self.db.exec(select(AssignmentFeedback).where(AssignmentFeedback.submission_id == sub.id)).first()
+                if fb:
+                    for score in self.db.exec(select(FeedbackCriteriaScore).where(FeedbackCriteriaScore.feedback_id == fb.id)).all():
+                        self.db.delete(score)
+                    self.db.delete(fb)
+                self.db.delete(sub)
+            for r in self.db.exec(select(Enrollment).where(Enrollment.course_id == cid)).all():
+                self.db.delete(r)
+            for r in self.db.exec(select(CalendarEvent).where(CalendarEvent.course_id == cid)).all():
+                self.db.delete(r)
+            self.db.delete(course)
+
+        for t in self.db.exec(select(EmailVerificationToken).where(EmailVerificationToken.user_id == uid)).all():
+            self.db.delete(t)
+        for t in self.db.exec(select(PasswordResetToken).where(PasswordResetToken.user_id == uid)).all():
+            self.db.delete(t)
+
         self.db.delete(user)
         self.db.commit()
 
