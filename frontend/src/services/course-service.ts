@@ -143,10 +143,13 @@ export interface SubmissionWithFeedback {
   submission_id: number;
   course_id: number;
   title: string;
-  text_content: string;
+  text_content: string | undefined;
   overall_score: number | null;
   overall_comments: string | null;
   criteria: FeedbackCriterion[];
+  strengths?: string[];
+  improvements?: string[];
+  next_steps?: string[];
 }
 
 export async function listCourses(): Promise<Course[]> {
@@ -206,12 +209,16 @@ export async function submitAttempt(data: AttemptRequest): Promise<AttemptRespon
 export async function submitForMarking(data: {
   course_id: number;
   title: string;
-  text_content: string;
+  text_content?: string;
+  file?: File;
+  rubric?: string;
 }): Promise<FeedbackResponse> {
   const form = new FormData();
   form.append('course_id', String(data.course_id));
   form.append('title', data.title);
-  form.append('text_content', data.text_content);
+  if (data.text_content) form.append('text_content', data.text_content);
+  if (data.file) form.append('file', data.file);
+  if (data.rubric) form.append('rubric', data.rubric);
   const res = await api.post('/api/feedback/submit', form);
   return res.data;
 }
