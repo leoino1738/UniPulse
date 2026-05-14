@@ -20,12 +20,8 @@ async def submit_assignment(
     db: Annotated[Session, Depends(get_session)] = None,
 ):
     return await FeedbackService(db).submit(
-        course_id=course_id,
-        title=title,
-        file=file,
-        text_content=text_content,
-        user_id=current_user.id,
-        rubric=rubric,
+        course_id=course_id, title=title, file=file,
+        text_content=text_content, user_id=current_user.id, rubric=rubric,
     )
 
 @router.get('/all')
@@ -36,24 +32,14 @@ async def list_all_submissions(
     submissions = db.exec(
         select(AssignmentSubmission).where(AssignmentSubmission.user_id == current_user.id)
     ).all()
-
     results = []
     for sub in submissions:
-        feedback = db.exec(
-            select(AssignmentFeedback).where(AssignmentFeedback.submission_id == sub.id)
-        ).first()
+        feedback = db.exec(select(AssignmentFeedback).where(AssignmentFeedback.submission_id == sub.id)).first()
         criteria = []
         if feedback:
             criteria = [
-                {
-                    'criterion': c.criterion,
-                    'score': c.score,
-                    'comments': c.comments,
-                    'suggestions': c.suggestions,
-                }
-                for c in db.exec(
-                    select(FeedbackCriteriaScore).where(FeedbackCriteriaScore.feedback_id == feedback.id)
-                ).all()
+                {'criterion': c.criterion, 'score': c.score, 'comments': c.comments, 'suggestions': c.suggestions}
+                for c in db.exec(select(FeedbackCriteriaScore).where(FeedbackCriteriaScore.feedback_id == feedback.id)).all()
             ]
         results.append({
             'submission_id': sub.id,
@@ -62,6 +48,9 @@ async def list_all_submissions(
             'text_content': sub.text_content,
             'overall_score': feedback.overall_score if feedback else None,
             'overall_comments': feedback.overall_comments if feedback else None,
+            'strengths': feedback.strengths or [] if feedback else [],
+            'improvements': feedback.improvements or [] if feedback else [],
+            'next_steps': feedback.next_steps or [] if feedback else [],
             'criteria': criteria,
         })
     return results

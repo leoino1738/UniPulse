@@ -34,29 +34,17 @@ class FeedbackService:
     def __init__(self, db: Session):
         self.db = db
 
-    async def submit(
-        self,
-        course_id: int,
-        title: str,
-        file: UploadFile | None,
-        text_content: str | None,
-        user_id: int,
-        rubric: str | None = None,
-    ) -> dict:
-        # Extract text from file if provided
+    async def submit(self, course_id, title, file, text_content, user_id, rubric=None):
         if file and file.filename:
             file_bytes = await file.read()
             text_content = extract_text_from_file(file_bytes, file.filename)
-            logger.info(f"Extracted {len(text_content)} chars from {file.filename}")
 
         if not text_content:
             raise HTTPException(status_code=400, detail="Provide either a file or text content.")
 
         submission = AssignmentSubmission(
-            user_id=user_id,
-            course_id=course_id,
-            title=title,
-            text_content=text_content,
+            user_id=user_id, course_id=course_id,
+            title=title, text_content=text_content,
         )
         self.db.add(submission)
         self.db.commit()
@@ -69,6 +57,9 @@ class FeedbackService:
                 submission_id=submission.id,
                 overall_score=ai_result.overall_score,
                 overall_comments=ai_result.overall_comments,
+                strengths=ai_result.strengths,
+                improvements=ai_result.improvements,
+                next_steps=ai_result.next_steps,
             )
             self.db.add(feedback)
             self.db.commit()
@@ -79,30 +70,25 @@ class FeedbackService:
                     criterion_enum = FeedbackCriterion(c.criterion)
                 except ValueError:
                     continue
-                score = FeedbackCriteriaScore(
+                self.db.add(FeedbackCriteriaScore(
                     feedback_id=feedback.id,
                     criterion=criterion_enum,
                     score=c.score,
                     comments=c.comments,
                     suggestions=c.suggestions,
-                )
-                self.db.add(score)
+                ))
             self.db.commit()
 
             return {
                 "submission_id": submission.id,
                 "overall_score": feedback.overall_score,
                 "overall_comments": feedback.overall_comments,
+                "strengths": feedback.strengths or [],
+                "improvements": feedback.improvements or [],
+                "next_steps": feedback.next_steps or [],
                 "criteria": [
-                    {
-                        "criterion": s.criterion,
-                        "score": s.score,
-                        "comments": s.comments,
-                        "suggestions": s.suggestions,
-                    }
-                    for s in self.db.exec(
-                        select(FeedbackCriteriaScore).where(FeedbackCriteriaScore.feedback_id == feedback.id)
-                    ).all()
+                    {"criterion": s.criterion, "score": s.score, "comments": s.comments, "suggestions": s.suggestions}
+                    for s in self.db.exec(select(FeedbackCriteriaScore).where(FeedbackCriteriaScore.feedback_id == feedback.id)).all()
                 ],
             }
         except HTTPException:
@@ -111,40 +97,26 @@ class FeedbackService:
             logger.error(f"AI feedback failed: {e}")
             raise HTTPException(status_code=500, detail=f"AI marking failed: {str(e)}")
 
-    def get_feedback(self, submission_id: int, user_id: int) -> dict:
+    def get_feedback(self, submission_id, user_id):
         submission = self.db.get(AssignmentSubmission, submission_id)
         if not submission or submission.user_id != user_id:
             raise HTTPException(status_code=404, detail="Submission not found")
-
-        feedback = self.db.exec(
-            select(AssignmentFeedback).where(AssignmentFeedback.submission_id == submission_id)
-        ).first()
+        feedback = self.db.exec(select(AssignmentFeedback).where(AssignmentFeedback.submission_id == submission_id)).first()
         if not feedback:
             raise HTTPException(status_code=404, detail="Feedback not yet generated")
-
-        criteria = self.db.exec(
-            select(FeedbackCriteriaScore).where(FeedbackCriteriaScore.feedback_id == feedback.id)
-        ).all()
-
+        criteria = self.db.exec(select(FeedbackCriteriaScore).where(FeedbackCriteriaScore.feedback_id == feedback.id)).all()
         return {
             "submission_id": submission_id,
             "overall_score": feedback.overall_score,
             "overall_comments": feedback.overall_comments,
-            "criteria": [
-                {
-                    "criterion": s.criterion,
-                    "score": s.score,
-                    "comments": s.comments,
-                    "suggestions": s.suggestions,
-                }
-                for s in criteria
-            ],
+            "strengths": feedback.strengths or [],
+            "improvements": feedback.improvements or [],
+            "next_steps": feedback.next_steps or [],
+            "criteria": [{"criterion": s.criterion, "score": s.score, "comments": s.comments, "suggestions": s.suggestions} for s in criteria],
         }
 
-    def list_by_course(self, course_id: int, user_id: int) -> list:
-        return self.db.exec(
-            select(AssignmentSubmission).where(
-                AssignmentSubmission.course_id == course_id,
-                AssignmentSubmission.user_id == user_id,
-            )
-        ).all()
+    def list_by_course(self, course_id, user_id):
+        return self.db.exec(select(AssignmentSubmission).where(
+            AssignmentSubmission.course_id == course_id,
+            AssignmentSubmission.user_id == user_id,
+        )).all()

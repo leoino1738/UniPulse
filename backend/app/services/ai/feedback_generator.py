@@ -16,6 +16,9 @@ class FeedbackResponse(BaseModel):
     overall_score: float
     overall_comments: str
     criteria: List[CriterionFeedback]
+    strengths: List[str]
+    improvements: List[str]
+    next_steps: List[str]
 
 def generate_feedback(text_content: str, title: str, rubric: Optional[str] = None) -> FeedbackResponse:
     if rubric and rubric.strip():
@@ -40,11 +43,15 @@ Submission content:
 {text_content[:8000]}
 
 Requirements:
-- Score each criterion from 1 to 10.
-- Provide one overall score from 1 to 10.
+- Score each criterion from 1.0 to 10.0, using one decimal place (e.g. 6.5, 7.8, 8.3).
+- Provide one overall score from 1.0 to 10.0, using one decimal place.
+- Be precise and differentiated — avoid rounding to whole numbers.
 - Be specific and actionable in your feedback.
 - Return exactly one JSON object matching the required schema.
-- Include exactly these criterion keys: argument, structure, evidence, clarity."""
+- Include exactly these criterion keys: argument, structure, evidence, clarity.
+- strengths: 3 specific things the student did well (each 1-2 sentences).
+- improvements: 3 specific areas that need work (each 1-2 sentences).
+- next_steps: 3 concrete actionable steps the student should take (each 1-2 sentences)."""
 
     result = call_ai(
         system_prompt=load_prompt("feedback_system.txt"),
