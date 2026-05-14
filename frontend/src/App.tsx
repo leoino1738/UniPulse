@@ -17,6 +17,9 @@ import LibraryPage from './pages/library-page';
 import MarkAssignmentsPage from './pages/mark-assignments-page';
 import QuizzesPage from './pages/quizzes-page';
 import PracticeQuestionsPage from './pages/practice-questions-page';
+import ForgotPasswordPage from './pages/forgot-password-page';
+import ResetPasswordPage from './pages/reset-password-page';
+import VerifyEmailPage from './pages/verify-email-page';
 
 export default function App() {
   return (
@@ -32,10 +35,12 @@ export default function App() {
           {/* Public pricing page */}
           <Route path="/pricing" element={<PricingPage />} />
 
-          {/* Public — auth page handles login and register in a single toggling form */}
-          {/* Public — auth page handles login and register in a single toggling form */}
+          {/* Public auth routes */}
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
 
           {/* Protected — requires a valid session */}
           <Route
