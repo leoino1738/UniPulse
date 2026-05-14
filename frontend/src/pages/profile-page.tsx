@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
+import * as authService from '../services/auth-service';
 
 // --- Icons ---
 
@@ -85,15 +86,15 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 // --- Page ---
 
 export default function ProfilePage() {
-  const { user } = useAuth();
-  const initial = (user?.name?.[0] ?? 'U').toUpperCase();
-  const fullName = user?.name ?? '';
-  const email = user?.email ?? '';
+  const { user, updateUser, uploadAvatar, changePassword, logout } = useAuth();
+  const navigate = useNavigate();
 
-  const [displayName, setDisplayName] = useState(fullName);
-  const [emailVal, setEmailVal] = useState(email);
+  const initial = (user?.name?.[0] ?? 'U').toUpperCase();
+  const avatarUrl = user?.avatar_url ?? null;
+
+  const [displayName, setDisplayName] = useState(user?.name ?? '');
   const [university, setUniversity] = useState(user?.university ?? '');
-  const [studentId, setStudentId] = useState('');
+  const [studentId, setStudentId] = useState(user?.student_id ?? '');
 
   const [notifTutor, setNotifTutor] = useState(true);
   const [notifWeekly, setNotifWeekly] = useState(true);
@@ -107,10 +108,116 @@ export default function ProfilePage() {
   const [style, setStyle] = useState<'concise' | 'detailed' | 'socratic'>('detailed');
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('light');
 
+  // Change password form
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+
+  // Save state
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Avatar upload
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  // Delete confirmation
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteEmail, setDeleteEmail] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  // Sync form fields when user changes (e.g. after refresh)
+  useEffect(() => {
+    if (user) {
+      setDisplayName(user.name);
+      setUniversity(user.university ?? '');
+      setStudentId(user.student_id ?? '');
+    }
+  }, [user]);
+
   const location = useLocation();
   const activeSection = location.hash.replace('#', '') || 'profile';
-
   const sliderPct = ((hours - 2) / (40 - 2)) * 100;
+
+  async function handleSave() {
+    setSaving(true);
+    setSaveMsg(null);
+    try {
+      await updateUser({
+        name: displayName,
+        university: university || undefined,
+        student_id: studentId || undefined,
+      });
+      setSaveMsg({ type: 'success', text: 'Changes saved.' });
+    } catch (err: any) {
+      setSaveMsg({ type: 'error', text: err.message ?? 'Failed to save.' });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleDiscard() {
+    if (user) {
+      setDisplayName(user.name);
+      setUniversity(user.university ?? '');
+      setStudentId(user.student_id ?? '');
+    }
+    setSaveMsg(null);
+  }
+
+  async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarUploading(true);
+    try {
+      await uploadAvatar(file);
+    } catch (err: any) {
+      setSaveMsg({ type: 'error', text: err.message ?? 'Avatar upload failed.' });
+    } finally {
+      setAvatarUploading(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+    }
+  }
+
+  async function handleChangePassword() {
+    setPasswordError('');
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New passwords do not match.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPasswordError('Password must be at least 8 characters.');
+      return;
+    }
+    try {
+      await changePassword({ current_password: currentPassword, new_password: newPassword });
+      setShowPasswordForm(false);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setSaveMsg({ type: 'success', text: 'Password changed successfully.' });
+    } catch (err: any) {
+      setPasswordError(err.message ?? 'Failed to change password.');
+    }
+  }
+
+  async function handleDeleteAccount() {
+    if (deleteEmail !== user?.email) {
+      return;
+    }
+    setDeleting(true);
+    try {
+      await authService.deleteAccount();
+      await logout();
+      navigate('/');
+    } catch (err: any) {
+      setDeleting(false);
+      setSaveMsg({ type: 'error', text: err.message ?? 'Failed to delete account. Try refreshing the page.' });
+      setShowDeleteConfirm(false);
+    }
+  }
 
   return (
     <div className="min-h-screen text-gray-900" style={{ backgroundColor: '#f8f9fa' }}>
@@ -145,30 +252,67 @@ export default function ProfilePage() {
         <div id="profile">
           <SectionCard icon={<IconUser />} title="Profile" subtitle="How you appear in UniPulse and to your study groups.">
             <div className="flex items-center gap-5 pb-5 border-b border-gray-100 mb-5">
-              <div
-                className="rounded-full flex items-center justify-center text-white text-3xl font-extrabold flex-shrink-0 shadow-md"
-                style={{
-                  width: 88, height: 88,
-                  background: 'radial-gradient(circle at 32% 30%, #2a5cc8 0%, #143b96 45%, #0b2a72 100%)',
-                }}
-              >
-                {initial}
+              {/* Avatar */}
+              <div className="relative flex-shrink-0">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt="Avatar"
+                    className="w-22 h-22 rounded-full object-cover shadow-md"
+                    style={{ width: 88, height: 88 }}
+                  />
+                ) : (
+                  <div
+                    className="rounded-full flex items-center justify-center text-white text-3xl font-extrabold shadow-md"
+                    style={{
+                      width: 88, height: 88,
+                      background: 'radial-gradient(circle at 32% 30%, #2a5cc8 0%, #143b96 45%, #0b2a72 100%)',
+                    }}
+                  >
+                    {initial}
+                  </div>
+                )}
+                {avatarUploading && (
+                  <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center">
+                    <svg className="w-5 h-5 text-white animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                    </svg>
+                  </div>
+                )}
               </div>
+
               <div className="flex-1 min-w-0">
-                <p className="text-base font-bold text-gray-900">{fullName}</p>
-                <p className="text-xs text-gray-500 mt-0.5">{email}{university ? ` · ${university}` : ''}</p>
-                <span
-                  className="inline-flex items-center gap-1 mt-2 px-2.5 py-1 rounded-full text-[11px] font-semibold"
-                  style={{ background: '#023e8a15', color: '#023e8a' }}
-                >
-                  🔥 5-day streak
-                </span>
+                <p className="text-base font-bold text-gray-900">{user?.name ?? ''}</p>
+                <p className="text-xs text-gray-500 mt-0.5">{user?.email ?? ''}{university ? ` · ${university}` : ''}</p>
+                {user?.is_verified === false && (
+                  <span className="inline-flex items-center gap-1 mt-2 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-yellow-50 text-yellow-700 border border-yellow-200">
+                    Email not verified
+                  </span>
+                )}
               </div>
+
               <div className="flex gap-2">
-                <button className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 h-9 rounded-lg border border-gray-200 hover:border-[#023e8a] hover:text-[#023e8a] transition-colors">
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  className="hidden"
+                  onChange={handleAvatarChange}
+                />
+                <button
+                  onClick={() => avatarInputRef.current?.click()}
+                  disabled={avatarUploading}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 h-9 rounded-lg border border-gray-200 hover:border-[#023e8a] hover:text-[#023e8a] transition-colors disabled:opacity-50"
+                >
                   <IconUpload /> Upload
                 </button>
-                <button className="text-xs font-semibold px-3 h-9 rounded-lg text-gray-500 hover:text-gray-800 transition-colors">
+                <button
+                  onClick={async () => {
+                    await authService.updateProfile({ student_id: undefined });
+                  }}
+                  className="text-xs font-semibold px-3 h-9 rounded-lg text-gray-500 hover:text-gray-800 transition-colors"
+                >
                   Remove
                 </button>
               </div>
@@ -183,11 +327,9 @@ export default function ProfilePage() {
                 />
               </Field>
               <Field label="Email">
-                <input
-                  value={emailVal}
-                  onChange={e => setEmailVal(e.target.value)}
-                  className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm focus:outline-none focus:border-[#023e8a] focus:ring-2 focus:ring-[#023e8a]/15"
-                />
+                <div className="w-full h-10 border border-gray-100 rounded-lg px-3 text-sm bg-gray-50 text-gray-500 flex items-center select-none">
+                  {user?.email ?? ''}
+                </div>
               </Field>
               <Field label="University">
                 <select
@@ -212,14 +354,60 @@ export default function ProfilePage() {
               </Field>
             </div>
 
-            <div className="flex items-center justify-between mt-5 pt-4 border-t border-gray-100">
-              <div>
-                <p className="text-sm font-semibold text-gray-900">Password</p>
-                <p className="text-xs text-gray-500 mt-0.5">Last changed 3 months ago</p>
+            {/* Password section */}
+            <div className="mt-5 pt-4 border-t border-gray-100">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">Password</p>
+                  <p className="text-xs text-gray-500 mt-0.5">Change your account password</p>
+                </div>
+                <button
+                  onClick={() => { setShowPasswordForm(v => !v); setPasswordError(''); }}
+                  className="text-xs font-semibold px-4 h-9 rounded-lg border border-gray-200 hover:border-[#023e8a] hover:text-[#023e8a] transition-colors"
+                >
+                  {showPasswordForm ? 'Cancel' : 'Change password'}
+                </button>
               </div>
-              <button className="text-xs font-semibold px-4 h-9 rounded-lg border border-gray-200 hover:border-[#023e8a] hover:text-[#023e8a] transition-colors">
-                Change password
-              </button>
+
+              {showPasswordForm && (
+                <div className="mt-4 grid grid-cols-1 gap-3">
+                  <Field label="Current password">
+                    <input
+                      type="password"
+                      value={currentPassword}
+                      onChange={e => setCurrentPassword(e.target.value)}
+                      className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm focus:outline-none focus:border-[#023e8a] focus:ring-2 focus:ring-[#023e8a]/15"
+                    />
+                  </Field>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="New password">
+                      <input
+                        type="password"
+                        value={newPassword}
+                        onChange={e => setNewPassword(e.target.value)}
+                        className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm focus:outline-none focus:border-[#023e8a] focus:ring-2 focus:ring-[#023e8a]/15"
+                      />
+                    </Field>
+                    <Field label="Confirm new password">
+                      <input
+                        type="password"
+                        value={confirmPassword}
+                        onChange={e => setConfirmPassword(e.target.value)}
+                        className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm focus:outline-none focus:border-[#023e8a] focus:ring-2 focus:ring-[#023e8a]/15"
+                      />
+                    </Field>
+                  </div>
+                  {passwordError && <p className="text-xs text-red-600">{passwordError}</p>}
+                  <div className="flex justify-end">
+                    <button
+                      onClick={handleChangePassword}
+                      className="text-sm font-semibold px-5 h-9 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white transition-colors"
+                    >
+                      Update password
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </SectionCard>
         </div>
@@ -227,20 +415,8 @@ export default function ProfilePage() {
         {/* Notifications */}
         <div id="notifications">
           <SectionCard icon={<IconBell />} title="Notifications" subtitle="We'll only ping you when it matters. Customize what reaches your inbox and devices.">
-            <ToggleRow
-              icon={<IconChat />}
-              title="AI Tutor responses"
-              sub="Get notified when long-running answers finish processing"
-              value={notifTutor}
-              onChange={setNotifTutor}
-            />
-            <ToggleRow
-              icon={<IconClock />}
-              title="Weekly goal summary"
-              sub="Sunday 6pm recap of completed goals, hours and streak"
-              value={notifWeekly}
-              onChange={setNotifWeekly}
-            />
+            <ToggleRow icon={<IconChat />} title="AI Tutor responses" sub="Get notified when long-running answers finish processing" value={notifTutor} onChange={setNotifTutor} />
+            <ToggleRow icon={<IconClock />} title="Weekly goal summary" sub="Sunday 6pm recap of completed goals, hours and streak" value={notifWeekly} onChange={setNotifWeekly} />
           </SectionCard>
         </div>
 
@@ -250,19 +426,12 @@ export default function ProfilePage() {
             <Field label="Weekly study hour goal">
               <div className="flex items-center gap-5 bg-gray-50 border border-gray-100 rounded-xl px-4 py-4">
                 <div className="text-3xl font-extrabold text-[#023e8a] min-w-[96px]">
-                  {hours}
-                  <span className="text-xs font-semibold text-gray-500 ml-1">hrs / wk</span>
+                  {hours}<span className="text-xs font-semibold text-gray-500 ml-1">hrs / wk</span>
                 </div>
                 <div className="flex-1">
-                  <input
-                    type="range"
-                    min={2} max={40} step={1}
-                    value={hours}
-                    onChange={e => setHours(+e.target.value)}
+                  <input type="range" min={2} max={40} step={1} value={hours} onChange={e => setHours(+e.target.value)}
                     className="w-full h-1.5 rounded-full appearance-none cursor-pointer"
-                    style={{
-                      background: `linear-gradient(to right, #023e8a 0%, #023e8a ${sliderPct}%, #d6dae7 ${sliderPct}%, #d6dae7 100%)`,
-                    }}
+                    style={{ background: `linear-gradient(to right, #023e8a 0%, #023e8a ${sliderPct}%, #d6dae7 ${sliderPct}%, #d6dae7 100%)` }}
                   />
                   <div className="flex justify-between text-[10px] text-gray-400 mt-2">
                     <span>2 hrs</span><span>10</span><span>20</span><span>30</span><span>40 hrs</span>
@@ -278,15 +447,9 @@ export default function ProfilePage() {
               </div>
               <div className="inline-flex bg-gray-100 border border-gray-200 rounded-xl p-1 gap-0.5">
                 {(['25', '45', '60', '90'] as const).map(s => (
-                  <button
-                    key={s}
-                    onClick={() => setSession(s)}
-                    className={`h-8 px-4 text-xs font-semibold rounded-lg transition-colors ${
-                      session === s ? 'bg-white text-[#023e8a] shadow-sm' : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    {s} min
-                  </button>
+                  <button key={s} onClick={() => setSession(s)}
+                    className={`h-8 px-4 text-xs font-semibold rounded-lg transition-colors ${session === s ? 'bg-white text-[#023e8a] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
+                  >{s} min</button>
                 ))}
               </div>
             </div>
@@ -305,17 +468,9 @@ export default function ProfilePage() {
                 <p className="text-xs text-gray-500 mt-0.5">No notifications during these hours</p>
               </div>
               <div className="flex items-center gap-2">
-                <input
-                  value={quietFrom}
-                  onChange={e => setQuietFrom(e.target.value)}
-                  className="w-24 h-9 border border-gray-200 rounded-lg px-3 text-sm text-center focus:outline-none focus:border-[#023e8a]"
-                />
+                <input value={quietFrom} onChange={e => setQuietFrom(e.target.value)} className="w-24 h-9 border border-gray-200 rounded-lg px-3 text-sm text-center focus:outline-none focus:border-[#023e8a]" />
                 <span className="text-xs text-gray-400">to</span>
-                <input
-                  value={quietTo}
-                  onChange={e => setQuietTo(e.target.value)}
-                  className="w-24 h-9 border border-gray-200 rounded-lg px-3 text-sm text-center focus:outline-none focus:border-[#023e8a]"
-                />
+                <input value={quietTo} onChange={e => setQuietTo(e.target.value)} className="w-24 h-9 border border-gray-200 rounded-lg px-3 text-sm text-center focus:outline-none focus:border-[#023e8a]" />
               </div>
             </div>
           </SectionCard>
@@ -333,14 +488,8 @@ export default function ProfilePage() {
                 ] as const).map(([id, name, desc]) => {
                   const on = style === id;
                   return (
-                    <button
-                      key={id}
-                      onClick={() => setStyle(id)}
-                      className={`text-left p-4 rounded-xl border transition-all ${
-                        on
-                          ? 'border-[#023e8a] bg-[#023e8a]/5 ring-2 ring-[#023e8a]/15'
-                          : 'border-gray-200 hover:border-gray-300'
-                      }`}
+                    <button key={id} onClick={() => setStyle(id)}
+                      className={`text-left p-4 rounded-xl border transition-all ${on ? 'border-[#023e8a] bg-[#023e8a]/5 ring-2 ring-[#023e8a]/15' : 'border-gray-200 hover:border-gray-300'}`}
                     >
                       <div className="flex items-center gap-2 font-bold text-sm text-gray-900 mb-1">
                         <span className={`w-2 h-2 rounded-full ${on ? 'bg-[#023e8a] ring-2 ring-[#023e8a]/30' : 'bg-gray-300'}`} />
@@ -362,44 +511,20 @@ export default function ProfilePage() {
               <div className="grid grid-cols-3 gap-3">
                 {(['light', 'dark', 'system'] as const).map(t => {
                   const on = theme === t;
-                  const bg =
-                    t === 'light'  ? '#ffffff' :
-                    t === 'dark'   ? '#0c1426' :
-                                     'linear-gradient(90deg, #ffffff 50%, #0c1426 50%)';
-                  const inner =
-                    t === 'light'  ? '#eaf0fb' :
-                    t === 'dark'   ? '#1a2547' :
-                                     'linear-gradient(90deg, #eaf0fb 50%, #1a2547 50%)';
+                  const bg = t === 'light' ? '#ffffff' : t === 'dark' ? '#0c1426' : 'linear-gradient(90deg, #ffffff 50%, #0c1426 50%)';
+                  const inner = t === 'light' ? '#eaf0fb' : t === 'dark' ? '#1a2547' : 'linear-gradient(90deg, #eaf0fb 50%, #1a2547 50%)';
                   return (
-                    <button
-                      key={t}
-                      onClick={() => setTheme(t)}
-                      className={`p-3 rounded-xl border transition-all ${
-                        on ? 'border-[#023e8a] ring-2 ring-[#023e8a]/15' : 'border-gray-200 hover:border-gray-300'
-                      }`}
+                    <button key={t} onClick={() => setTheme(t)}
+                      className={`p-3 rounded-xl border transition-all ${on ? 'border-[#023e8a] ring-2 ring-[#023e8a]/15' : 'border-gray-200 hover:border-gray-300'}`}
                     >
-                      <div
-                        className="h-24 rounded-lg border border-gray-100 mb-2 relative overflow-hidden"
-                        style={{ background: bg }}
-                      >
+                      <div className="h-24 rounded-lg border border-gray-100 mb-2 relative overflow-hidden" style={{ background: bg }}>
                         <span className="absolute top-2.5 left-2.5 w-9 h-1.5 rounded-full bg-[#023e8a]" />
-                        <span
-                          className="absolute top-6 left-2.5 right-2.5 h-9 rounded"
-                          style={{ background: inner }}
-                        />
+                        <span className="absolute top-6 left-2.5 right-2.5 h-9 rounded" style={{ background: inner }} />
                       </div>
                       <div className="flex items-center justify-between text-xs font-semibold capitalize text-gray-900">
                         {t}
-                        <span
-                          className={`w-4 h-4 rounded-full flex items-center justify-center ${
-                            on ? 'bg-[#023e8a]' : 'border-2 border-gray-300'
-                          }`}
-                        >
-                          {on && (
-                            <svg className="w-2.5 h-2.5" viewBox="0 0 20 20" fill="white">
-                              <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414L8.414 15l-4.121-4.121a1 1 0 011.414-1.414L8.414 12.172l6.879-6.879a1 1 0 011.414 0z" clipRule="evenodd" />
-                            </svg>
-                          )}
+                        <span className={`w-4 h-4 rounded-full flex items-center justify-center ${on ? 'bg-[#023e8a]' : 'border-2 border-gray-300'}`}>
+                          {on && <svg className="w-2.5 h-2.5" viewBox="0 0 20 20" fill="white"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414L8.414 15l-4.121-4.121a1 1 0 011.414-1.414L8.414 12.172l6.879-6.879a1 1 0 011.414 0z" clipRule="evenodd" /></svg>}
                         </span>
                       </div>
                     </button>
@@ -413,22 +538,48 @@ export default function ProfilePage() {
         {/* Delete Profile */}
         <div id="account">
           <SectionCard icon={<IconShield />} title="Delete profile" subtitle="Permanently close your UniPulse account and remove all your data.">
-            <div className="flex items-center gap-4 border border-red-100 bg-red-50/40 rounded-xl p-4">
-              <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-red-100 text-red-600 flex-shrink-0">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
-                </svg>
+            {!showDeleteConfirm ? (
+              <div className="flex items-center gap-4 border border-red-100 bg-red-50/40 rounded-xl p-4">
+                <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-red-100 text-red-600 flex-shrink-0">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
+                  </svg>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-red-800">Delete account</p>
+                  <p className="text-xs text-red-700/70 mt-0.5">Permanently removes your profile, classes, uploads and AI history. This cannot be undone.</p>
+                </div>
+                <button
+                  onClick={() => setShowDeleteConfirm(true)}
+                  className="text-xs font-semibold px-4 h-9 rounded-lg bg-red-600 hover:bg-red-700 text-white flex-shrink-0 transition-colors"
+                >
+                  Delete account
+                </button>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-red-800">Delete account</p>
-                <p className="text-xs text-red-700/70 mt-0.5">
-                  Permanently removes your profile, classes, uploads and AI history. This cannot be undone.
-                </p>
+            ) : (
+              <div className="border border-red-200 bg-red-50/60 rounded-xl p-5 space-y-4">
+                <p className="text-sm font-bold text-red-800">Are you sure?</p>
+                <p className="text-xs text-red-700">Type your email address <strong>{user?.email}</strong> to confirm deletion.</p>
+                <input
+                  value={deleteEmail}
+                  onChange={e => setDeleteEmail(e.target.value)}
+                  placeholder={user?.email ?? ''}
+                  className="w-full h-10 border border-red-200 rounded-lg px-3 text-sm focus:outline-none focus:border-red-400"
+                />
+                <div className="flex gap-3 justify-end">
+                  <button onClick={() => { setShowDeleteConfirm(false); setDeleteEmail(''); }} className="text-xs font-semibold px-4 h-9 rounded-lg border border-gray-200 text-gray-600 hover:border-gray-400 transition-colors">
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleDeleteAccount}
+                    disabled={deleteEmail !== user?.email || deleting}
+                    className="text-xs font-semibold px-4 h-9 rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors disabled:opacity-50"
+                  >
+                    {deleting ? 'Deleting…' : 'Permanently delete'}
+                  </button>
+                </div>
               </div>
-              <button className="text-xs font-semibold px-4 h-9 rounded-lg bg-red-600 hover:bg-red-700 text-white flex-shrink-0 transition-colors">
-                Delete account
-              </button>
-            </div>
+            )}
           </SectionCard>
         </div>
 
@@ -439,13 +590,23 @@ export default function ProfilePage() {
           subtitle="Review your changes and save when you're ready."
         >
           <div className="flex items-center justify-between">
-            <p className="text-sm text-gray-500">Changes won't take effect until you save.</p>
+            <div>
+              {saveMsg ? (
+                <p className={`text-sm font-semibold ${saveMsg.type === 'success' ? 'text-green-600' : 'text-red-600'}`}>{saveMsg.text}</p>
+              ) : (
+                <p className="text-sm text-gray-500">Changes won't take effect until you save.</p>
+              )}
+            </div>
             <div className="flex gap-3">
-              <button className="text-sm font-semibold px-5 h-10 rounded-lg border border-gray-200 text-gray-600 hover:border-gray-400 hover:text-gray-900 transition-colors">
+              <button onClick={handleDiscard} className="text-sm font-semibold px-5 h-10 rounded-lg border border-gray-200 text-gray-600 hover:border-gray-400 hover:text-gray-900 transition-colors">
                 Discard
               </button>
-              <button className="text-sm font-semibold px-5 h-10 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white transition-colors">
-                Save changes
+              <button
+                onClick={handleSave}
+                disabled={saving}
+                className="text-sm font-semibold px-5 h-10 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white transition-colors disabled:opacity-70"
+              >
+                {saving ? 'Saving…' : 'Save changes'}
               </button>
             </div>
           </div>

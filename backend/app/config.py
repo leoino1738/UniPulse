@@ -42,6 +42,13 @@ class Settings(BaseSettings):
     SPACES_REGION: str = "syd1"
     SPACES_ENDPOINT: str = "https://syd1.digitaloceanspaces.com"
 
+    # Email (SMTP)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = "noreply@unipulse.app"
+
     # CORS
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]
 

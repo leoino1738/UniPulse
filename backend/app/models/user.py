@@ -17,6 +17,9 @@ class User(SQLModel, table=True):
     password_hash: str
     name: str
     university: Optional[str] = None
+    student_id: Optional[str] = None
+    avatar_url: Optional[str] = None
+    is_verified: bool = Field(default=False)
     role: UserRole = Field(default=UserRole.STUDENT)
     is_active: bool = Field(default=True)
 
