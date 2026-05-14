@@ -355,13 +355,17 @@ export default function QuizzesPage() {
   const { courses } = useCourses();
   const [showCreate, setShowCreate] = useState(false);
   const [showResults, setShowResults] = useState(false);
-  const [questions, setQuestions] = useState<GeneratedQuestion[]>([]);
+  const [questions, setQuestions] = useState<GeneratedQuestion[]>(() => {
+    try { const s = sessionStorage.getItem('quiz_questions'); return s ? JSON.parse(s) : []; } catch { return []; }
+  });
   const [results, setResults] = useState<{ score: number; correct: number; total: number } | null>(null);
   const [sessionKey, setSessionKey] = useState(0);
 
-  // Load existing questions for first course on mount
+  useEffect(() => { sessionStorage.setItem('quiz_questions', JSON.stringify(questions)); }, [questions]);
+
+  // Load existing questions for first course on mount only if none are cached
   useEffect(() => {
-    if (courses.length > 0) {
+    if (courses.length > 0 && questions.length === 0) {
       listQuestions(courses[0].id).then(res => {
         if (res.questions.length > 0) setQuestions(res.questions);
       }).catch(() => {});

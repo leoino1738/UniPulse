@@ -1,8 +1,9 @@
 import logging
-from typing import List, Optional
+from typing import Any, List, Optional
 from pydantic import BaseModel
 from services.ai.ai_config import MODELS
 from services.ai.base_ai_service import call_ai, load_prompt
+from services.document_structure import format_document_structure_for_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,12 @@ class FeedbackResponse(BaseModel):
     improvements: List[str]
     next_steps: List[str]
 
-def generate_feedback(text_content: str, title: str, rubric: Optional[str] = None) -> FeedbackResponse:
+def generate_feedback(
+    text_content: str,
+    title: str,
+    rubric: Optional[str] = None,
+    document_structure: Optional[dict[str, Any]] = None,
+) -> FeedbackResponse:
     if rubric and rubric.strip():
         rubric_section = f"""Use the following rubric provided by the student:
 {rubric}
@@ -33,9 +39,14 @@ Map your feedback criteria to the rubric items above."""
 - evidence: use of sources and examples
 - clarity: writing quality and communication"""
 
+    structure_section = format_document_structure_for_prompt(document_structure)
+
     user_prompt = f"""Mark the assignment below.
 
 {rubric_section}
+
+Document structure:
+{structure_section}
 
 Submission title: {title}
 
@@ -47,6 +58,7 @@ Requirements:
 - Provide one overall score from 1.0 to 10.0, using one decimal place.
 - Be precise and differentiated — avoid rounding to whole numbers.
 - Be specific and actionable in your feedback.
+- Use the document structure to assess organisation, paragraph flow, and conclusion strength.
 - Return exactly one JSON object matching the required schema.
 - Include exactly these criterion keys: argument, structure, evidence, clarity.
 - strengths: 3 specific things the student did well (each 1-2 sentences).

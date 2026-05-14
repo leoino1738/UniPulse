@@ -32,10 +32,9 @@ export default function AppSidebar({ selectedCourseId = null, onSelectCourse, on
   const [form, setForm] = useState({ name: '', code: '', university: 'RMIT', semester: '' });
   const [submitting, setSubmitting] = useState(false);
 
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-
   const nextEventByCourse = useMemo(() => {
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
     const map: Record<number, { title: string; date: Date; color: string }> = {};
     events.forEach(ev => {
       const d = new Date(ev.date);
@@ -48,6 +47,8 @@ export default function AppSidebar({ selectedCourseId = null, onSelectCourse, on
   }, [events]);
 
   function formatDueLabel(date: Date): string {
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
     const diff = Math.ceil((date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     if (diff === 0) return 'Today';
@@ -97,7 +98,9 @@ export default function AppSidebar({ selectedCourseId = null, onSelectCourse, on
               <button
                 key={c.id}
                 onClick={() => onSelectCourse?.(c.id)}
-                className="w-full flex items-stretch rounded-lg overflow-hidden text-left transition-colors hover:bg-gray-50"
+                className={`w-full flex items-stretch rounded-lg overflow-hidden text-left transition-colors hover:bg-gray-50 ${
+                  selectedCourseId === c.id ? 'bg-gray-50 ring-1 ring-[#023e8a]/20' : ''
+                }`}
               >
                 <span className="w-1 flex-shrink-0" style={{ background: color }} />
                 <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
