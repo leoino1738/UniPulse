@@ -20,13 +20,15 @@ class ContentService:
         material_type: MaterialType,
         file_size_bytes: int,
         user_id: int,
+        user_email: str,
     ) -> CourseMaterial:
         from services.storage_service import StorageService
 
         storage = StorageService()
+        sanitized_email = user_email.replace("@", "_")
         file_url = storage.upload_file(
             file_bytes,
-            key=f"materials/{course_id}/{filename}",
+            key=f"Users/{sanitized_email}/{course_id}/{filename}",
             content_type=content_type,
         )
 
