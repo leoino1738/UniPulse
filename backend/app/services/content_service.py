@@ -24,11 +24,15 @@ class ContentService:
     ) -> CourseMaterial:
         from services.storage_service import StorageService
 
-        storage = StorageService()
+        from models.course import Course
+
+        course = self.db.get(Course, course_id)
+        course_name = course.name.replace(" ", "_") if course else str(course_id)
         sanitized_email = user_email.replace("@", "_")
+        storage = StorageService()
         file_url = storage.upload_file(
             file_bytes,
-            key=f"Users/{sanitized_email}/{course_id}/{filename}",
+            key=f"Users/{sanitized_email}/Courses/{course_name}/material/{filename}",
             content_type=content_type,
         )
 
