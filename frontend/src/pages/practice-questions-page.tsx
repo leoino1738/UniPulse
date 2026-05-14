@@ -539,12 +539,19 @@ export default function PracticeQuestionsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false);
 
-  // Live session state
-  const [generatedQuestions, setGeneratedQuestions] = useState<GeneratedQuestion[]>([]);
-  const [generatedSets, setGeneratedSets] = useState<PracticeSet[]>([]);
+  // Live session state — persisted to sessionStorage so navigation doesn't wipe them
+  const [generatedQuestions, setGeneratedQuestions] = useState<GeneratedQuestion[]>(() => {
+    try { const s = sessionStorage.getItem('practice_questions'); return s ? JSON.parse(s) : []; } catch { return []; }
+  });
+  const [generatedSets, setGeneratedSets] = useState<PracticeSet[]>(() => {
+    try { const s = sessionStorage.getItem('practice_sets'); return s ? JSON.parse(s) : []; } catch { return []; }
+  });
   const [sessionKey, setSessionKey] = useState(0);
   const [showResults, setShowResults] = useState(false);
   const [finalScore, setFinalScore] = useState(0);
+
+  useEffect(() => { sessionStorage.setItem('practice_questions', JSON.stringify(generatedQuestions)); }, [generatedQuestions]);
+  useEffect(() => { sessionStorage.setItem('practice_sets', JSON.stringify(generatedSets)); }, [generatedSets]);
 
   const visibleSets = useMemo(() => generatedSets.filter(s =>
     (statusFilter === 'all' || s.status === statusFilter) &&
