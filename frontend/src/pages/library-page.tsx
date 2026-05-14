@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AppTopBar from '../components/AppTopBar';
 import AppSidebar from '../components/AppSidebar';
+import FileUpload from '../components/FileUpload';
 import { useCourses } from '../hooks/useCourses';
 import { Course, CourseMaterial, getCourseMaterials } from '../services/course-service';
 
@@ -277,7 +278,7 @@ function CourseSection({
 
 // ─── Empty state ─────────────────────────────────────────────────────────────
 
-function EmptyState() {
+function EmptyState({ onUploadClick }: { onUploadClick: () => void }) {
   return (
     <div className="flex flex-col items-center justify-center py-24 text-center">
       <div className="w-16 h-16 rounded-2xl bg-[#023e8a]/10 flex items-center justify-center mb-4">
@@ -285,9 +286,84 @@ function EmptyState() {
       </div>
       <h2 className="text-lg font-bold text-gray-900 mb-1">No files yet</h2>
       <p className="text-sm text-gray-500 max-w-xs mb-6">Upload your first lecture recording, slides, or tutorial to get started.</p>
-      <button className="inline-flex items-center gap-2 bg-[#023e8a] hover:bg-[#03045E] text-white text-sm font-semibold px-5 py-2.5 rounded-lg shadow-sm">
+      <button
+        onClick={onUploadClick}
+        className="inline-flex items-center gap-2 bg-[#023e8a] hover:bg-[#03045E] text-white text-sm font-semibold px-5 py-2.5 rounded-lg shadow-sm"
+      >
         <IconUpload /> Upload your first file
       </button>
+    </div>
+  );
+}
+
+function UploadModal({
+  courses,
+  selectedCourseId,
+  onSelectCourseId,
+  onClose,
+  onUploadComplete,
+}: {
+  courses: Course[];
+  selectedCourseId: number | null;
+  onSelectCourseId: (courseId: number | null) => void;
+  onClose: () => void;
+  onUploadComplete: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+      <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+          <div>
+            <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">Upload</p>
+            <h2 className="text-lg font-extrabold text-gray-900">Upload file to library</h2>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-sm font-semibold text-gray-500 hover:text-gray-900 px-2 py-1 rounded-md hover:bg-gray-50"
+          >
+            Close
+          </button>
+        </div>
+
+        <div className="px-6 py-5 space-y-4">
+          <div>
+            <label className="block text-xs font-semibold tracking-widest text-gray-400 uppercase mb-2">
+              Course
+            </label>
+            <select
+              value={selectedCourseId ?? ''}
+              onChange={(e) => onSelectCourseId(e.target.value ? Number(e.target.value) : null)}
+              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-[#023e8a] focus:outline-none"
+            >
+              <option value="" disabled>
+                Select a course
+              </option>
+              {courses.map((course) => (
+                <option key={course.id} value={course.id}>
+                  {course.code} - {course.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {selectedCourseId ? (
+            <FileUpload
+              courseId={selectedCourseId}
+              onUploadComplete={() => {
+                onUploadComplete();
+                onClose();
+              }}
+            />
+          ) : (
+            <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 p-8 text-center">
+              <p className="text-sm font-semibold text-gray-700">Pick a course to start uploading.</p>
+              <p className="text-xs text-gray-500 mt-1">
+                Uploaded files will appear in that class's library and processing queue.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -303,8 +379,10 @@ export default function LibraryPage() {
   const [sort, setSort] = useState('Recently uploaded');
   const [sortOpen, setSortOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [uploadCourseId, setUploadCourseId] = useState<number | null>(null);
 
-  useEffect(() => {
+  function refreshMaterials() {
     if (courses.length === 0) return;
     setMaterialsLoading(true);
     Promise.all(courses.map(c => getCourseMaterials(c.id).then(mats => ({ id: c.id, mats }))))
@@ -315,7 +393,17 @@ export default function LibraryPage() {
       })
       .catch(() => {})
       .finally(() => setMaterialsLoading(false));
+  }
+
+  useEffect(() => {
+    refreshMaterials();
   }, [courses]);
+
+  useEffect(() => {
+    if (uploadCourseId == null && courses.length > 0) {
+      setUploadCourseId(courses[0].id);
+    }
+  }, [courses, uploadCourseId]);
 
   const onToggleSelect = (id: number) => setSelected(s => {
     const n = new Set(s);
@@ -383,7 +471,10 @@ export default function LibraryPage() {
                 )}
               </div>
 
-              <button className="inline-flex items-center gap-2 bg-[#023e8a] hover:bg-[#03045E] text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-sm">
+              <button
+                onClick={() => setShowUploadModal(true)}
+                className="inline-flex items-center gap-2 bg-[#023e8a] hover:bg-[#03045E] text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-sm"
+              >
                 <IconUpload /> Upload
               </button>
             </div>
@@ -417,7 +508,7 @@ export default function LibraryPage() {
               ))}
             </div>
           ) : courses.length === 0 ? (
-            <EmptyState />
+            <EmptyState onUploadClick={() => setShowUploadModal(true)} />
           ) : (
             <>
               {/* Continue studying rail */}
@@ -455,11 +546,20 @@ export default function LibraryPage() {
                 );
               })}
 
-              {totalFiles === 0 && <EmptyState />}
+              {totalFiles === 0 && <EmptyState onUploadClick={() => setShowUploadModal(true)} />}
             </>
           )}
         </main>
       </div>
+      {showUploadModal && (
+        <UploadModal
+          courses={courses}
+          selectedCourseId={uploadCourseId}
+          onSelectCourseId={setUploadCourseId}
+          onClose={() => setShowUploadModal(false)}
+          onUploadComplete={refreshMaterials}
+        />
+      )}
     </div>
   );
 }
