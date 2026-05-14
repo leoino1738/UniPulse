@@ -314,8 +314,9 @@ function MarkingHero({ onSubmit, totalCount, scores }: { onSubmit: () => void; t
   const [hoveredPt, setHoveredPt] = useState<number | null>(null);
   const data = scores;
   const last = data.length > 0 ? data[data.length - 1] : 0;
-  const first = data.length > 0 ? data[0] : 0;
-  const improved = last >= first;
+  const avg = data.length > 0 ? Math.round(data.reduce((a, b) => a + b, 0) / data.length) : 0;
+  const prevAvg = data.length > 1 ? Math.round(data.slice(0, -1).reduce((a, b) => a + b, 0) / (data.length - 1)) : avg;
+  const improved = avg >= prevAvg;
   const w = 800, h = 220, padX = 40, padTop = 28, padBot = 32;
   const min = 50, max = 100;
   const pts = data.map((v, i) => {
@@ -340,10 +341,12 @@ function MarkingHero({ onSubmit, totalCount, scores }: { onSubmit: () => void; t
           </h1>
           <p className="text-sm opacity-80 mt-2 max-w-lg">
             {scores.length >= 2
-              ? <>Across {data.length} marked drafts, your average {improved ? 'rose' : 'dropped'} from <strong>{first}%</strong> to <strong>{last}%</strong>.</>
+              ? <>Across {data.length} marked drafts, your average is <strong>{avg}%</strong>. Latest submission scored <strong>{last}%</strong>.</>
               : <>Submit your first assignment to see your progress here.</>}
           </p>
           <div className="flex items-center gap-5 mt-5">
+          <div><p className="text-[10px] font-semibold tracking-widest opacity-60 uppercase">Average</p><p className="text-2xl font-extrabold mt-0.5">{avg}%</p></div>
+            <div className="w-px h-9 bg-white/20" />
             <div><p className="text-[10px] font-semibold tracking-widest opacity-60 uppercase">Latest</p><p className="text-2xl font-extrabold mt-0.5">{last}%</p></div>
             <div className="w-px h-9 bg-white/20" />
             <div><p className="text-[10px] font-semibold tracking-widest opacity-60 uppercase">Marked</p><p className="text-2xl font-extrabold mt-0.5">{totalCount}</p></div>
