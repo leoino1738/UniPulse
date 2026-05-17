@@ -85,3 +85,51 @@ class ContentService:
         if not summary:
             raise HTTPException(status_code=404, detail="Summary not yet generated")
         return summary
+
+    def generate_summary(self, material_id: int) -> Summary:
+        """Generate AI summary for a material. Returns existing if already generated."""
+        material = self.db.get(CourseMaterial, material_id)
+        if not material:
+            raise HTTPException(status_code=404, detail="Material not found")
+
+        # Return cached summary if exists
+        from sqlmodel import select
+        existing = self.db.exec(select(Summary).where(Summary.material_id == material_id)).first()
+        if existing:
+            return existing
+
+        if not material.extracted_text:
+            raise HTTPException(status_code=400, detail="Material text not yet extracted")
+
+        from services.ai.base_ai_service import call_ai, load_prompt
+        from services.ai.ai_config import MODELS
+        from pydantic import BaseModel
+        from typing import List
+
+        class SummaryResult(BaseModel):
+            summary: str
+            key_concepts: List[str]
+            difficulty: str
+
+        user_prompt = f"""Summarise this lecture content for a university student:
+
+{material.extracted_text[:6000]}"""
+
+        result = call_ai(
+            system_prompt=load_prompt("summariser_system.txt"),
+            user_prompt=user_prompt,
+            response_schema=SummaryResult,
+            model=MODELS["fast"],
+            max_tokens_key="feedback",
+        )
+
+        import json
+        summary = Summary(
+            material_id=material_id,
+            content=result.summary,
+            key_concepts=json.dumps(result.key_concepts),
+        )
+        self.db.add(summary)
+        self.db.commit()
+        self.db.refresh(summary)
+        return summary

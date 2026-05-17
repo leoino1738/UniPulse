@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import Optional, List
 from sqlmodel import Field, SQLModel, Column
-from sqlalchemy import ARRAY, String
+from sqlalchemy import JSON
 
 class FeedbackCriterion(str, Enum):
     ARGUMENT = "argument"
@@ -24,9 +24,9 @@ class AssignmentFeedback(SQLModel, table=True):
     submission_id: int = Field(foreign_key="assignment_submissions.id", unique=True)
     overall_score: float
     overall_comments: str
-    strengths: Optional[List[str]] = Field(default=None, sa_column=Column(ARRAY(String)))
-    improvements: Optional[List[str]] = Field(default=None, sa_column=Column(ARRAY(String)))
-    next_steps: Optional[List[str]] = Field(default=None, sa_column=Column(ARRAY(String)))
+    strengths: Optional[List[str]] = Field(default=None, sa_column=Column(JSON))
+    improvements: Optional[List[str]] = Field(default=None, sa_column=Column(JSON))
+    next_steps: Optional[List[str]] = Field(default=None, sa_column=Column(JSON))
 
 class FeedbackCriteriaScore(SQLModel, table=True):
     __tablename__ = "feedback_criteria_scores"

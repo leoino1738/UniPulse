@@ -1,7 +1,7 @@
+import json
 from datetime import datetime
-
-from pydantic import BaseModel
-
+from typing import Any
+from pydantic import BaseModel, field_validator
 from models.content import MaterialType, ProcessingStatus
 
 
@@ -37,3 +37,18 @@ class SummaryResponse(BaseModel):
     material_id: int
     content: str
     key_concepts: list[str] | None
+
+    @field_validator("key_concepts", mode="before")
+    @classmethod
+    def parse_key_concepts(cls, v: Any) -> list[str] | None:
+        if v is None:
+            return None
+        if isinstance(v, list):
+            return v
+        if isinstance(v, str):
+            try:
+                parsed = json.loads(v)
+                return parsed if isinstance(parsed, list) else None
+            except (json.JSONDecodeError, ValueError):
+                return None
+        return None
