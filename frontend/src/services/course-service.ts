@@ -232,3 +232,44 @@ export async function listAllSubmissions(): Promise<SubmissionWithFeedback[]> {
   const res = await api.get('/api/feedback/all');
   return res.data;
 }
+
+export interface StudyGoal {
+  id: number;
+  user_id: number;
+  course_id: number | null;
+  text: string;
+  done: boolean;
+  week_start: string;
+  created_at: string;
+}
+
+export interface DashboardStats {
+  score_trend: number[];
+  avg_score: number | null;
+  weak_topics: { topic: string; course_code: string; course_id: number; accuracy: number }[];
+  total_submissions: number;
+}
+
+export async function getDashboardStats(): Promise<DashboardStats> {
+  const res = await api.get('/api/dashboard/stats');
+  return res.data;
+}
+
+export async function listGoals(): Promise<StudyGoal[]> {
+  const res = await api.get('/api/goals/');
+  return res.data;
+}
+
+export async function createGoal(text: string, course_id?: number): Promise<StudyGoal> {
+  const res = await api.post('/api/goals/', { text, course_id });
+  return res.data;
+}
+
+export async function updateGoal(id: number, data: { done?: boolean; text?: string }): Promise<StudyGoal> {
+  const res = await api.patch(`/api/goals/${id}`, data);
+  return res.data;
+}
+
+export async function deleteGoal(id: number): Promise<void> {
+  await api.delete(`/api/goals/${id}`);
+}

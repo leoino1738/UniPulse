@@ -12,7 +12,7 @@ logging.basicConfig(
 )
 from middleware.auth_middleware import AutoRefreshMiddleware
 from models.base import create_db_and_tables
-from routers import auth, courses, content, queue, study, feedback, calendar, tutor
+from routers import auth, courses, content, queue, study, feedback, calendar, tutor, goals, dashboard
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -47,6 +47,8 @@ app.include_router(feedback.router, prefix="/api/feedback", tags=["feedback"])
 app.include_router(queue.router, prefix="/api/queue", tags=["queue"])
 app.include_router(calendar.router, prefix="/api/calendar", tags=["calendar"])
 app.include_router(tutor.router, prefix="/api/tutor", tags=["tutor"])
+app.include_router(goals.router, prefix="/api/goals", tags=["goals"])
+app.include_router(dashboard.router, prefix="/api/dashboard", tags=["dashboard"])
 
 @app.get("/health", tags=["health"])
 async def health_check():

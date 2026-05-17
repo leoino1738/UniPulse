@@ -6,26 +6,16 @@ import ProcessingStatusBadge from '../components/ProcessingStatusBadge';
 import FileUpload from '../components/FileUpload';
 import { useState, useEffect, useMemo } from 'react';
 import { useCourses, useCourseMaterials, useCalendarEvents } from '../hooks/useCourses';
-import { createCourse, getCourseMaterials } from '../services/course-service';
-import type { Course } from '../services/course-service';
+import { getCourseMaterials, getDashboardStats, listGoals, createGoal, updateGoal, deleteGoal } from '../services/course-service';
+import type { Course, StudyGoal, DashboardStats } from '../services/course-service';
 
 const STREAK_DATA = [true, true, true, true, true, false, false];
 
-const WEAK_TOPICS = [
-  { topic: 'Recurrence relations',          cls: 'COMP2123', color: '#023e8a', accuracy: 42 },
-  { topic: 'Inheritance vs. composition',   cls: 'INFO1113', color: '#0099B8', accuracy: 58 },
-  { topic: 'Marginal rate of substitution', cls: 'ECON1001', color: '#7C3AED', accuracy: 63 },
-];
 
-const SCORE_TREND = [62, 65, 68, 64, 72, 75, 78, 82];
 
-const GOALS = [
-  { done: true,  text: 'Review Week 9 DSA slides', cls: 'COMP2123', color: '#023e8a' },
-  { done: true,  text: 'Complete 2 ECON quizzes',  cls: 'ECON1001', color: '#7C3AED' },
-  { done: true,  text: 'Upload tutorial notes',    cls: 'INFO1113', color: '#0099B8' },
-  { done: false, text: 'Draft Assignment 2 intro', cls: 'COMP2123', color: '#023e8a' },
-  { done: false, text: 'STAT probability practice',cls: 'STAT2011', color: '#D97706' },
-];
+
+
+
 
 const FILE_TYPE_COLORS: Record<string, string> = {
   pdf:               'bg-red-100 text-red-700',
@@ -57,45 +47,150 @@ function IconSend()   { return <svg className="w-4 h-4" fill="none" viewBox="0 0
 function IconCalendar() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>; }
 function IconSettings() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.108 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.272-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.929-.78.165-.398.143-.854-.107-1.204l-.527-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>; }
 
-function ScoreTrendCard() {
-  const max = Math.max(...SCORE_TREND);
-  const min = Math.min(...SCORE_TREND);
-  const last = SCORE_TREND[SCORE_TREND.length - 1];
-  const prev = SCORE_TREND[SCORE_TREND.length - 2];
-  const delta = last - prev;
+function ScoreTrendCard({ scoreTrend, avgScore }: { scoreTrend: number[]; avgScore: number | null }) {
+  const data = scoreTrend.length >= 2 ? scoreTrend : [];
+  const last = data.length > 0 ? data[data.length - 1] : null;
+  const prev = data.length > 1 ? data[data.length - 2] : null;
+  const delta = last != null && prev != null ? last - prev : null;
   const w = 220, h = 64, pad = 4;
-  const pts = SCORE_TREND.map((v, i) => {
-    const x = pad + (i / (SCORE_TREND.length - 1)) * (w - pad * 2);
+  const max = data.length > 0 ? Math.max(...data) : 100;
+  const min = data.length > 0 ? Math.min(...data) : 0;
+  const pts = data.map((v, i) => {
+    const x = pad + (i / (data.length - 1)) * (w - pad * 2);
     const y = h - pad - ((v - min) / (max - min || 1)) * (h - pad * 2);
     return [x, y] as [number, number];
   });
   const line = pts.map(([x, y], i) => (i ? 'L' : 'M') + x + ' ' + y).join(' ');
-  const area = line + ` L ${w - pad} ${h} L ${pad} ${h} Z`;
+  const area = pts.length > 1 ? line + ` L ${w - pad} ${h} L ${pad} ${h} Z` : '';
   return (
     <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
       <div className="flex items-center justify-between mb-2">
         <div>
           <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">AI-marked average</p>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-3xl font-extrabold text-gray-900">{last}%</span>
-            <span className={`text-xs font-semibold ${delta >= 0 ? 'text-green-600' : 'text-red-500'}`}>{delta >= 0 ? '↑' : '↓'} {Math.abs(delta)}% vs. last week</span>
+            <span className="text-3xl font-extrabold text-gray-900">{avgScore != null ? `${avgScore}%` : "—"}</span>
+            {delta != null && <span className={`text-xs font-semibold ${delta >= 0 ? "text-green-600" : "text-red-500"}`}>{delta >= 0 ? "↑" : "↓"} {Math.abs(delta)}% vs. last</span>}
           </div>
         </div>
         <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-green-50 text-green-600"><IconChart /></div>
       </div>
-      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-16">
-        <defs>
-          <linearGradient id="scoreGrad" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#006AA3" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#006AA3" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path d={area} fill="url(#scoreGrad)" />
-        <path d={line} fill="none" stroke="#023e8a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        {pts.map(([x, y], i) => i === pts.length - 1 ? <circle key={i} cx={x} cy={y} r="3.5" fill="#023e8a" stroke="#fff" strokeWidth="2" /> : null)}
-      </svg>
-      <div className="flex justify-between text-[10px] text-gray-400 font-medium mt-1"><span>8 wks ago</span><span>this week</span></div>
+      {data.length >= 2 ? (
+        <>
+          <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-16">
+            <defs>
+              <linearGradient id="scoreGrad" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor="#006AA3" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#006AA3" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path d={area} fill="url(#scoreGrad)" />
+            <path d={line} fill="none" stroke="#023e8a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            {pts.map(([x, y], i) => i === pts.length - 1 ? <circle key={i} cx={x} cy={y} r="3.5" fill="#023e8a" stroke="#fff" strokeWidth="2" /> : null)}
+          </svg>
+          <div className="flex justify-between text-[10px] text-gray-400 font-medium mt-1"><span>{data.length} submissions ago</span><span>this week</span></div>
+        </>
+      ) : (
+        <p className="text-xs text-gray-400 text-center py-4">Submit assignments to see your trend.</p>
+      )}
     </div>
+  );
+}
+
+function WeakTopicsCard({ weakTopics }: { weakTopics: DashboardStats["weak_topics"] }) {
+  const colors = ["#023e8a", "#0099B8", "#7C3AED", "#D97706", "#059669"];
+  return (
+    <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
+      <div className="flex items-center justify-between mb-3">
+        <div>
+          <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">Revisit these</p>
+          <p className="text-sm font-semibold text-gray-900 mt-0.5">Topics where you've been under 70%</p>
+        </div>
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-amber-50 text-amber-600"><IconTarget /></div>
+      </div>
+      {weakTopics.length === 0 ? (
+        <p className="text-xs text-gray-400 text-center py-4">No weak topics yet — keep practising!</p>
+      ) : (
+        <div className="space-y-2.5">
+          {weakTopics.map((t, i) => (
+            <div key={i} className="flex items-center gap-3">
+              <span className="w-1 h-8 rounded-full flex-shrink-0" style={{ background: colors[i % colors.length] }} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-gray-900 truncate">{t.topic}</p>
+                <p className="text-[11px] text-gray-400">{t.course_code} · {t.accuracy}% avg</p>
+              </div>
+              <Link to="/quizzes" className="text-[11px] font-semibold text-[#023e8a] hover:underline flex-shrink-0">Practice →</Link>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function IconTrash() { return <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>; }
+
+function StudyGoalsSection({ goals, courses, onToggle, onDelete, onAdd }: {
+  goals: StudyGoal[]; courses: Course[];
+  onToggle: (id: number, done: boolean) => void;
+  onDelete: (id: number) => void;
+  onAdd: (text: string, courseId?: number) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [newText, setNewText] = useState("");
+  const [newCourseId, setNewCourseId] = useState<number | undefined>();
+  const doneCount = goals.filter(g => g.done).length;
+  function handleAdd() {
+    if (!newText.trim()) return;
+    onAdd(newText.trim(), newCourseId);
+    setNewText(""); setNewCourseId(undefined); setAdding(false);
+  }
+  return (
+    <section className="rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <p className="text-sm font-semibold text-gray-900">This week's study goals</p>
+          <p className="text-xs text-gray-400">{doneCount} of {goals.length} complete{goals.length === 0 ? " · add your first goal below" : ""}</p>
+        </div>
+        <button onClick={() => setAdding(a => !a)} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#023e8a] hover:underline"><IconPlus /> Add goal</button>
+      </div>
+      {adding && (
+        <div className="flex items-center gap-2 mb-4 p-3 rounded-xl bg-gray-50 border border-gray-100">
+          <select value={newCourseId ?? ""} onChange={e => setNewCourseId(e.target.value ? Number(e.target.value) : undefined)}
+            className="h-8 px-2 border border-gray-200 rounded-lg text-xs focus:outline-none bg-white">
+            <option value="">No course</option>
+            {courses.map(c => <option key={c.id} value={c.id}>{c.code}</option>)}
+          </select>
+          <input value={newText} onChange={e => setNewText(e.target.value)} onKeyDown={e => e.key === "Enter" && handleAdd()}
+            placeholder="e.g. Review Week 9 slides"
+            className="flex-1 h-8 px-3 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#023e8a]/20" />
+          <button onClick={handleAdd} className="h-8 px-3 rounded-lg bg-[#023e8a] text-white text-xs font-semibold">Add</button>
+          <button onClick={() => setAdding(false)} className="h-8 px-2 text-gray-400 text-xs">Cancel</button>
+        </div>
+      )}
+      {goals.length === 0 && !adding ? (
+        <p className="text-xs text-gray-400 text-center py-6">No goals yet. Add one to track your week.</p>
+      ) : (
+        <div className="grid grid-cols-5 gap-3">
+          {goals.map(g => {
+            const course = courses.find(c => c.id === g.course_id);
+            const color = course ? COURSE_COLORS[courses.indexOf(course) % COURSE_COLORS.length] : "#64748b";
+            return (
+              <div key={g.id} className={`rounded-xl p-3 border group relative ${g.done ? "bg-green-50/50 border-green-100" : "bg-gray-50 border-gray-100"}`}>
+                <button onClick={() => onDelete(g.id)} className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity text-gray-300 hover:text-red-400"><IconTrash /></button>
+                <div className="flex items-center gap-2 mb-2">
+                  <button onClick={() => onToggle(g.id, !g.done)}
+                    className={`w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 ${g.done ? "bg-green-500 text-white" : "border-2 border-gray-300"}`}>
+                    {g.done && <IconCheck />}
+                  </button>
+                  {course && <span className="text-[10px] font-bold" style={{ color }}>{course.code}</span>}
+                </div>
+                <p className={`text-xs ${g.done ? "text-gray-400 line-through" : "text-gray-800 font-medium"}`}>{g.text}</p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -108,10 +203,30 @@ export default function DashboardPage() {
   const { events } = useCalendarEvents();
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
   const { materials, setMaterials } = useCourseMaterials(selectedCourseId);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [goals, setGoals] = useState<StudyGoal[]>([]);
 
   useEffect(() => {
     if (courses.length > 0 && !selectedCourseId) setSelectedCourseId(courses[0].id);
   }, [courses]);
+
+  useEffect(() => {
+    getDashboardStats().then(setStats).catch(() => {});
+    listGoals().then(setGoals).catch(() => {});
+  }, []);
+
+  async function handleToggleGoal(id: number, done: boolean) {
+    const updated = await updateGoal(id, { done });
+    setGoals(gs => gs.map(g => g.id === id ? updated : g));
+  }
+  async function handleDeleteGoal(id: number) {
+    await deleteGoal(id);
+    setGoals(gs => gs.filter(g => g.id !== id));
+  }
+  async function handleAddGoal(text: string, courseId?: number) {
+    const goal = await createGoal(text, courseId);
+    setGoals(gs => [...gs, goal]);
+  }
 
   const upcomingDeadlines = useMemo(() => {
     const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -228,28 +343,8 @@ export default function DashboardPage() {
           </section>
 
           <section className="grid grid-cols-3 gap-5 mb-6">
-            <ScoreTrendCard />
-            <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
-              <div className="flex items-center justify-between mb-3">
-                <div>
-                  <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">Revisit these</p>
-                  <p className="text-sm font-semibold text-gray-900 mt-0.5">Topics where you've been under 70%</p>
-                </div>
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-amber-50 text-amber-600"><IconTarget /></div>
-              </div>
-              <div className="space-y-2.5">
-                {WEAK_TOPICS.map(t => (
-                  <div key={t.topic} className="flex items-center gap-3">
-                    <span className="w-1 h-8 rounded-full flex-shrink-0" style={{ background: t.color }} />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-gray-900 truncate">{t.topic}</p>
-                      <p className="text-[11px] text-gray-400">{t.cls} · {t.accuracy}% avg</p>
-                    </div>
-                    <button className="text-[11px] font-semibold text-[#023e8a] hover:underline flex-shrink-0">Practice →</button>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <ScoreTrendCard scoreTrend={stats?.score_trend ?? []} avgScore={stats?.avg_score ?? null} />
+            <WeakTopicsCard weakTopics={stats?.weak_topics ?? []} />
             <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-sm font-semibold text-gray-900">Upcoming</p>
@@ -285,26 +380,7 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <p className="text-sm font-semibold text-gray-900">This week's study goals</p>
-                <p className="text-xs text-gray-400">3 of 5 complete · auto-generated from your deadlines</p>
-              </div>
-              <button className="text-[11px] font-semibold text-[#023e8a] hover:underline">Edit goals</button>
-            </div>
-            <div className="grid grid-cols-5 gap-3">
-              {GOALS.map((g, i) => (
-                <div key={i} className={`rounded-xl p-3 border ${g.done ? 'bg-green-50/50 border-green-100' : 'bg-gray-50 border-gray-100'}`}>
-                  <div className="flex items-center gap-2 mb-2">
-                    <div className={`w-4 h-4 rounded-full flex items-center justify-center ${g.done ? 'bg-green-500 text-white' : 'border-2 border-gray-300'}`}>{g.done && <IconCheck />}</div>
-                    <span className="text-[10px] font-bold" style={{ color: g.color }}>{g.cls}</span>
-                  </div>
-                  <p className={`text-xs ${g.done ? 'text-gray-400 line-through' : 'text-gray-800 font-medium'}`}>{g.text}</p>
-                </div>
-              ))}
-            </div>
-          </section>
+          <StudyGoalsSection goals={goals} courses={courses} onToggle={handleToggleGoal} onDelete={handleDeleteGoal} onAdd={handleAddGoal} />
         </main>
       </div>
     </div>
