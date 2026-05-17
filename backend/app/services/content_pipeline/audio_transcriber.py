@@ -3,7 +3,7 @@ import tempfile
 import os
 
 from openai import OpenAI
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from models.content import Transcript, TranscriptSegment
 
@@ -14,22 +14,25 @@ WHISPER_MAX_BYTES = 25 * 1024 * 1024  # 25MB Whisper API limit
 
 def transcribe(file_url: str, material_id: int, db: Session) -> Transcript:
     """Download audio from Spaces, transcribe via Whisper, save segments to DB."""
-    from services.storage_service import StorageService
 
-    # Extract the storage key from the full URL
-    # file_url format: https://syd1.digitaloceanspaces.com/unipulse/materials/1/file.mp3
+    # Return existing transcript if already processed
+    existing = db.exec(select(Transcript).where(Transcript.material_id == material_id)).first()
+    if existing:
+        logger.info(f"Transcript already exists for material {material_id}, skipping Whisper call")
+        return existing
+
+    from services.storage_service import StorageService
     from config import settings
+
     prefix = f"{settings.SPACES_ENDPOINT}/{settings.SPACES_BUCKET}/"
     key = file_url.removeprefix(prefix)
 
-    # Step 1: Download from Spaces
     logger.info(f"Downloading audio file: {key}")
     file_bytes = StorageService().download_file(key)
 
     if len(file_bytes) > WHISPER_MAX_BYTES:
         raise ValueError(f"Audio file exceeds Whisper 25MB limit ({len(file_bytes)} bytes)")
 
-    # Step 2: Call Whisper API using a temp file
     logger.info(f"Sending to Whisper API (material_id={material_id})")
     client = OpenAI()
 
@@ -43,32 +46,35 @@ def transcribe(file_url: str, material_id: int, db: Session) -> Transcript:
             response = client.audio.transcriptions.create(
                 model="whisper-1",
                 file=audio_file,
-                response_format="verbose_json",  # returns timestamped segments
+                response_format="verbose_json",
             )
     finally:
         os.unlink(tmp_path)
 
-    # Step 3: Save Transcript parent row
-    full_text = " ".join(seg.text.strip() for seg in response.segments)
+    def get(seg, key):
+        return seg[key] if isinstance(seg, dict) else getattr(seg, key)
+
+    segments = response.segments or []
+    full_text = " ".join(get(seg, "text").strip() for seg in segments)
+
     transcript = Transcript(
         material_id=material_id,
         content=full_text,
-        language=response.language or "en",
+        language=getattr(response, "language", None) or "en",
     )
     db.add(transcript)
     db.commit()
     db.refresh(transcript)
 
-    # Step 4: Save each timestamped segment
-    for i, seg in enumerate(response.segments):
+    for i, seg in enumerate(segments):
         db.add(TranscriptSegment(
             transcript_id=transcript.id,
             index=i,
-            start_time=seg.start,
-            end_time=seg.end,
-            text=seg.text.strip(),
+            start_time=get(seg, "start"),
+            end_time=get(seg, "end"),
+            text=get(seg, "text").strip(),
         ))
     db.commit()
 
-    logger.info(f"Transcription complete — {len(response.segments)} segments saved (material_id={material_id})")
+    logger.info(f"Transcription complete — {len(segments)} segments saved (material_id={material_id})")
     return transcript
