@@ -248,6 +248,7 @@ export interface DashboardStats {
   avg_score: number | null;
   weak_topics: { topic: string; course_code: string; course_id: number; accuracy: number }[];
   total_submissions: number;
+  streak: number;
 }
 
 export async function getDashboardStats(): Promise<DashboardStats> {

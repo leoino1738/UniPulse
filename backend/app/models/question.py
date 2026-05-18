@@ -54,3 +54,4 @@ class UserAttempt(SQLModel, table=True):
     answer_text: str
     score: Optional[float] = None
     feedback: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

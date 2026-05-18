@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional, List
 from sqlmodel import Field, SQLModel, Column
@@ -17,6 +18,7 @@ class AssignmentSubmission(SQLModel, table=True):
     file_url: Optional[str] = None
     text_content: Optional[str] = None
     title: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class AssignmentFeedback(SQLModel, table=True):
     __tablename__ = "assignment_feedback"

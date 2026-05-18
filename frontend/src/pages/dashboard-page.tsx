@@ -9,8 +9,6 @@ import { useCourses, useCourseMaterials, useCalendarEvents } from '../hooks/useC
 import { getCourseMaterials, getDashboardStats, listGoals, createGoal, updateGoal, deleteGoal } from '../services/course-service';
 import type { Course, StudyGoal, DashboardStats } from '../services/course-service';
 
-const STREAK_DATA = [true, true, true, true, true, false, false];
-
 
 
 
@@ -198,12 +196,12 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const firstName = user?.name?.split(' ')[0] ?? 'there';
-  const streakCount = STREAK_DATA.filter(Boolean).length;
   const { courses, setCourses } = useCourses();
   const { events } = useCalendarEvents();
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
   const { materials, setMaterials } = useCourseMaterials(selectedCourseId);
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const streakCount = stats?.streak ?? 0;
   const [goals, setGoals] = useState<StudyGoal[]>([]);
 
   useEffect(() => {
@@ -245,9 +243,9 @@ export default function DashboardPage() {
             <div className="absolute right-20 bottom-4 w-32 h-32 rounded-full opacity-10" style={{ background: 'radial-gradient(circle, #fff, transparent 70%)' }} />
             <div className="relative flex items-center justify-between gap-6">
               <div>
-                <p className="text-xs font-semibold tracking-widest opacity-70 uppercase mb-2">Good morning, {firstName} ☀️</p>
+                <p className="text-xs font-semibold tracking-widest opacity-70 uppercase mb-2">{(() => { const h = new Date().getHours(); return h < 12 ? `Good morning, ${firstName} ☀️` : h < 17 ? `Good afternoon, ${firstName} ☀️` : h < 21 ? `Good evening, ${firstName} 🌙` : `Good night, ${firstName} 🌝`; })()}</p>
                 <h1 className="text-3xl font-extrabold leading-tight">Let's keep the {streakCount}-day streak going.</h1>
-                <p className="text-sm opacity-80 mt-2 max-w-md">You've completed 3 of 5 study goals this week. 2 hours of focused study today will push you past your weekly target.</p>
+                <p className="text-sm opacity-80 mt-2 max-w-md">You've completed {goals.filter(g => g.done).length} of {goals.length} study goals this week.</p>
                 <div className="flex items-center gap-5 mt-5">
                   <div><p className="text-[10px] font-semibold tracking-widest opacity-60 uppercase">Today</p><p className="text-xl font-extrabold mt-0.5">{courses.length} classes</p></div>
                   <div className="w-px h-8 bg-white/20" />
@@ -259,12 +257,12 @@ export default function DashboardPage() {
               <div className="relative w-40 h-40 flex-shrink-0">
                 <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
                   <circle cx="50" cy="50" r="44" stroke="rgba(255,255,255,0.15)" strokeWidth="8" fill="none" />
-                  <circle cx="50" cy="50" r="44" stroke="#A5E6F3" strokeWidth="8" fill="none" strokeLinecap="round" strokeDasharray={2 * Math.PI * 44} strokeDashoffset={2 * Math.PI * 44 * (1 - 0.6)} />
+                  <circle cx="50" cy="50" r="44" stroke="#A5E6F3" strokeWidth="8" fill="none" strokeLinecap="round" strokeDasharray={2 * Math.PI * 44} strokeDashoffset={2 * Math.PI * 44 * (1 - (goals.length > 0 ? goals.filter(g => g.done).length / goals.length : 0))} />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
                   <p className="text-[10px] font-semibold tracking-widest opacity-70 uppercase">Weekly goal</p>
-                  <p className="text-3xl font-extrabold">60%</p>
-                  <p className="text-[10px] opacity-70">6 / 10 hrs</p>
+                  <p className="text-3xl font-extrabold">{goals.length > 0 ? `${Math.round(goals.filter(g => g.done).length / goals.length * 100)}%` : "—"}</p>
+                  <p className="text-[10px] opacity-70">{goals.filter(g => g.done).length} / {goals.length} done</p>
                 </div>
               </div>
             </div>

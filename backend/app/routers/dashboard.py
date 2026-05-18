@@ -63,9 +63,48 @@ async def get_dashboard_stats(
             })
     weak_topics = sorted(weak_topics, key=lambda t: t["accuracy"])[:3]
 
+    # ── Streak (consecutive days with any activity) ─────────────────────────
+    from datetime import date, timedelta
+    from sqlmodel import text
+
+    activity_days = set()
+
+    # Quiz attempt days
+    attempt_rows = db.exec(
+        select(func.date(UserAttempt.created_at))
+        .where(UserAttempt.user_id == current_user.id)
+    ).all()
+    for row in attempt_rows:
+        if row:
+            activity_days.add(row)
+
+    # Submission days
+    sub_rows = db.exec(
+        select(func.date(AssignmentSubmission.created_at))
+        .where(AssignmentSubmission.user_id == current_user.id)
+    ).all()
+    for row in sub_rows:
+        if row:
+            activity_days.add(row)
+
+    # Count consecutive days back from today
+    streak = 0
+    today = date.today()
+    check = today
+    while check in activity_days:
+        streak += 1
+        check -= timedelta(days=1)
+    # Also count yesterday onwards if not active today
+    if today not in activity_days:
+        check = today - timedelta(days=1)
+        while check in activity_days:
+            streak += 1
+            check -= timedelta(days=1)
+
     return {
         "score_trend": score_trend,
         "avg_score": avg_score,
         "weak_topics": weak_topics,
         "total_submissions": len(score_trend),
+        "streak": streak,
     }
