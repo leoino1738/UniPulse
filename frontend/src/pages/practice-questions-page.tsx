@@ -25,22 +25,13 @@ interface PracticeSet {
   classCode: string;
   classColor: string;
   classBg: string;
-  format: Exclude<Format, 'mix'>;
+  format: Format;
   source: string;
   minutes: number;
   questionCount: number;
   status: Status;
   questions: GeneratedQuestion[];
 }
-
-interface PastSet { score: number; title: string; classCode: string; format: Exclude<Format, 'mix'>; date: string; }
-const PAST_SETS: PastSet[] = [
-  { score: 90, title: 'BFS vs DFS — when to use which', classCode: 'COMP2123', format: 'short', date: 'May 5' },
-  { score: 84, title: 'Discuss elasticity in everyday goods', classCode: 'ECON1001', format: 'long', date: 'May 3' },
-  { score: 72, title: 'Counterexamples in propositional logic', classCode: 'PHIL1012', format: 'short', date: 'Apr 30' },
-  { score: 65, title: 'Hypothesis testing walkthrough', classCode: 'STAT2011', format: 'long', date: 'Apr 27' },
-  { score: 51, title: 'Recursion: write a base case', classCode: 'COMP2123', format: 'short', date: 'Apr 24' },
-];
 
 const IconPlus = () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>;
 const IconChevronDown = () => <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>;
@@ -95,9 +86,9 @@ function Sidebar({ courses, isLoading, onSelect }: { courses: Course[]; isLoadin
   );
 }
 
-function FormatPill({ format, size = 'md' }: { format: Exclude<Format, 'mix'>; size?: 'sm' | 'md' }) {
-  const cls = format === 'short' ? 'bg-sky-100 text-sky-700' : 'bg-violet-100 text-violet-700';
-  const txt = format === 'short' ? 'Short' : 'Long';
+function FormatPill({ format, size = 'md' }: { format: Format; size?: 'sm' | 'md' }) {
+  const cls = format === 'short' ? 'bg-sky-100 text-sky-700' : format === 'long' ? 'bg-violet-100 text-violet-700' : 'bg-emerald-100 text-emerald-700';
+  const txt = format === 'short' ? 'Short answer' : format === 'long' ? 'Long answer' : 'Mix';
   const label = size === 'md' ? `${txt} answer` : txt;
   const padding = size === 'md' ? 'px-2.5 py-0.5' : 'px-1.5 py-px';
   const fs = size === 'md' ? 'text-[10.5px]' : 'text-[9.5px]';
@@ -151,6 +142,8 @@ function ActiveSession({
   const [scores, setScores] = useState<number[]>([]);
 
   const q = questions[idx];
+  const isMC = q.question_type === 'multiple_choice' && Array.isArray(q.options) && q.options.length > 0;
+  const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const wordCount = answer.trim() === '' ? 0 : answer.trim().split(/\s+/).length;
   const progress = ((idx + 1) / questions.length) * 100;
   const wordStatus =
@@ -159,15 +152,15 @@ function ActiveSession({
                      { txt: 'Keep it brief', cls: 'text-gray-400' };
 
   async function handleSubmit() {
-    if (!answer.trim() || isSubmitting) return;
+    const submitAnswer = isMC ? (selectedOption ?? '') : answer;
+    if (!submitAnswer.trim() || isSubmitting) return;
     setIsSubmitting(true);
     try {
-      const result = await submitAttempt({ question_id: q.id, answer_text: answer });
+      const result = await submitAttempt({ question_id: q.id, answer_text: submitAnswer });
       setFeedback(result);
       setScores(prev => [...prev, result.score ?? 0]);
       setSubmitted(true);
     } catch {
-      // fail silently — allow navigation
       setSubmitted(true);
     } finally {
       setIsSubmitting(false);
@@ -175,15 +168,13 @@ function ActiveSession({
   }
 
   function handleNext() {
-    const updatedScores = feedback ? scores : scores; // scores already updated in handleSubmit
     if (idx + 1 >= questions.length) {
-      const avg = updatedScores.length > 0
-        ? updatedScores.reduce((a, b) => a + b, 0) / updatedScores.length
-        : 0;
+      const avg = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
       onFinish(Math.round(avg * 100));
     } else {
       setIdx(i => i + 1);
       setAnswer('');
+      setSelectedOption(null);
       setSubmitted(false);
       setFeedback(null);
     }
@@ -191,13 +182,12 @@ function ActiveSession({
 
   function handleSkip() {
     if (idx + 1 >= questions.length) {
-      const avg = scores.length > 0
-        ? scores.reduce((a, b) => a + b, 0) / scores.length
-        : 0;
+      const avg = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
       onFinish(Math.round(avg * 100));
     } else {
       setIdx(i => i + 1);
       setAnswer('');
+      setSelectedOption(null);
       setSubmitted(false);
       setFeedback(null);
     }
@@ -207,6 +197,20 @@ function ActiveSession({
     (feedback?.score ?? 0) >= 0.8 ? 'bg-green-100 text-green-700' :
     (feedback?.score ?? 0) >= 0.5 ? 'bg-amber-100 text-amber-700' :
                                      'bg-red-100 text-red-700';
+
+  function getOptionStyle(opt: string) {
+    if (!submitted) {
+      return selectedOption === opt
+        ? 'border-[#023e8a] bg-[#023e8a]/5 text-[#023e8a]'
+        : 'border-gray-200 bg-white text-gray-800 hover:border-[#023e8a]/40';
+    }
+    const isCorrect = feedback?.correct_answer?.trim().toLowerCase() === opt.trim().toLowerCase()
+      || feedback?.correct_answer?.includes(opt);
+    const wasSelected = selectedOption === opt;
+    if (isCorrect) return 'border-green-500 bg-green-50 text-green-800';
+    if (wasSelected && !isCorrect) return 'border-red-400 bg-red-50 text-red-700';
+    return 'border-gray-200 bg-white text-gray-400';
+  }
 
   return (
     <section className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden">
@@ -221,37 +225,52 @@ function ActiveSession({
             </span>
             <span className="text-[12px] text-gray-500 font-medium">Question {idx + 1} of {questions.length}</span>
           </div>
-          <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">Short answer</span>
+          <span className={`inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full ${isMC ? 'bg-purple-100 text-purple-700' : 'bg-sky-100 text-sky-700'}`}>
+            {isMC ? 'Multiple choice' : 'Short answer'}
+          </span>
         </div>
 
-        <p className="text-[16px] text-gray-900 leading-relaxed mb-1">{q.question_text}</p>
-        <p className="text-[10.5px] font-bold uppercase tracking-widest text-gray-400 mb-3">Suggested length · 1–3 sentences</p>
+        <p className="text-[16px] text-gray-900 leading-relaxed mb-4">{q.question_text}</p>
 
         {!submitted ? (
           <>
-            <div className="border border-gray-200 rounded-xl overflow-hidden bg-white">
-              <textarea
-                value={answer}
-                onChange={e => setAnswer(e.target.value)}
-                placeholder="Type your answer here. The AI Tutor will score it and give specific feedback…"
-                className="w-full px-4 py-3 outline-none resize-none text-sm leading-relaxed text-gray-900"
-                style={{ minHeight: 100 }}
-              />
-              <div className="flex items-center px-4 py-2 border-t border-gray-100 bg-gray-50/60">
-                <div className="flex items-center gap-3 text-[11px] font-semibold text-gray-500">
-                  <span><b className="text-gray-900 font-bold">{wordCount}</b> words</span>
-                  <span className="w-px h-3 bg-gray-300" />
-                  <span className={wordStatus.cls}>{wordStatus.txt}</span>
-                </div>
+            {isMC ? (
+              <div className="space-y-2.5 mb-5">
+                {q.options!.map((opt, i) => (
+                  <button key={i} onClick={() => setSelectedOption(opt)}
+                    className={`w-full text-left px-4 py-3 rounded-xl border-2 text-sm font-medium transition-all ${getOptionStyle(opt)}`}>
+                    <span className="font-bold mr-2">{String.fromCharCode(65 + i)}.</span>{opt}
+                  </button>
+                ))}
               </div>
-            </div>
+            ) : (
+              <>
+                <p className="text-[10.5px] font-bold uppercase tracking-widest text-gray-400 mb-3">Suggested length · 1–3 sentences</p>
+                <div className="border border-gray-200 rounded-xl overflow-hidden bg-white">
+                  <textarea
+                    value={answer}
+                    onChange={e => setAnswer(e.target.value)}
+                    placeholder="Type your answer here. The AI Tutor will score it and give specific feedback…"
+                    className="w-full px-4 py-3 outline-none resize-none text-sm leading-relaxed text-gray-900"
+                    style={{ minHeight: 100 }}
+                  />
+                  <div className="flex items-center px-4 py-2 border-t border-gray-100 bg-gray-50/60">
+                    <div className="flex items-center gap-3 text-[11px] font-semibold text-gray-500">
+                      <span><b className="text-gray-900 font-bold">{wordCount}</b> words</span>
+                      <span className="w-px h-3 bg-gray-300" />
+                      <span className={wordStatus.cls}>{wordStatus.txt}</span>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
             <div className="flex items-center justify-between mt-5 pt-5 border-t border-gray-100">
               <button onClick={handleSkip} className="text-[13px] font-semibold text-gray-500 hover:text-gray-700 inline-flex items-center gap-1.5">
                 Skip <IconArrowRight />
               </button>
               <button
                 onClick={handleSubmit}
-                disabled={!answer.trim() || isSubmitting}
+                disabled={isMC ? !selectedOption || isSubmitting : !answer.trim() || isSubmitting}
                 className="bg-[#023e8a] hover:bg-[#03045E] text-white font-semibold text-sm px-5 py-2.5 rounded-xl inline-flex items-center gap-2 transition-colors disabled:opacity-50"
               >
                 {isSubmitting ? 'Scoring…' : 'Submit answer'} <IconArrowRight />
@@ -260,6 +279,21 @@ function ActiveSession({
           </>
         ) : (
           <>
+            {isMC && (
+              <div className="space-y-2.5 mb-4">
+                {q.options!.map((opt, i) => (
+                  <div key={i} className={`w-full px-4 py-3 rounded-xl border-2 text-sm font-medium ${getOptionStyle(opt)}`}>
+                    <span className="font-bold mr-2">{String.fromCharCode(65 + i)}.</span>{opt}
+                    {feedback?.correct_answer?.trim().toLowerCase() === opt.trim().toLowerCase() && (
+                      <span className="ml-2 text-[11px] font-bold text-green-600">✓ Correct</span>
+                    )}
+                    {selectedOption === opt && feedback?.correct_answer?.trim().toLowerCase() !== opt.trim().toLowerCase() && (
+                      <span className="ml-2 text-[11px] font-bold text-red-500">✗ Your answer</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
             {feedback && (
               <div className="rounded-xl p-4 border border-[#023e8a]/15 mb-4" style={{ background: 'linear-gradient(135deg,rgba(3,4,94,0.04),rgba(0,106,163,0.04))' }}>
                 <div className="flex items-center gap-2 mb-2">
@@ -274,9 +308,16 @@ function ActiveSession({
                   )}
                 </div>
                 <p className="text-[13.5px] leading-relaxed text-slate-600">{feedback.feedback}</p>
-                <p className="text-[12px] text-gray-500 mt-2 pt-2 border-t border-[#023e8a]/10">
-                  <span className="font-semibold">Model answer:</span> {feedback.correct_answer}
-                </p>
+                {!isMC && (
+                  <p className="text-[12px] text-gray-500 mt-2 pt-2 border-t border-[#023e8a]/10">
+                    <span className="font-semibold">Model answer:</span> {feedback.correct_answer}
+                  </p>
+                )}
+                {q.explanation && (
+                  <p className="text-[12px] text-gray-500 mt-2 pt-2 border-t border-[#023e8a]/10">
+                    <span className="font-semibold">Explanation:</span> {q.explanation}
+                  </p>
+                )}
               </div>
             )}
             <div className="flex items-center justify-end mt-4 pt-4 border-t border-gray-100">
@@ -294,35 +335,40 @@ function ActiveSession({
   );
 }
 
-function PastSets() {
+
+
+function PastSets({ sets, onRetake }: { sets: PracticeSet[]; onRetake: (s: PracticeSet) => void }) {
+  const completed = sets.filter(s => s.status === 'done');
   return (
     <section className="rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-[15px] font-bold text-gray-900">Past practice sets</h3>
-        <a className="text-[11.5px] font-semibold text-[#023e8a] hover:underline cursor-pointer">View all →</a>
       </div>
-      <div className="space-y-2.5">
-        {PAST_SETS.map((p, i) => {
-          const tone = p.score >= 80 ? { bg: 'bg-green-50', fg: 'text-green-700' } : p.score >= 60 ? { bg: 'bg-amber-50', fg: 'text-amber-700' } : { bg: 'bg-red-50', fg: 'text-red-700' };
-          return (
-            <div key={i} className="flex items-center gap-3">
-              <div className={`w-12 h-12 rounded-lg flex flex-col items-center justify-center flex-shrink-0 ${tone.bg} ${tone.fg}`}>
-                <span className="text-sm font-extrabold leading-none">{p.score}%</span>
-                <span className="text-[8px] font-bold tracking-wider mt-0.5 opacity-80">SCORE</span>
+      {completed.length === 0 ? (
+        <p className="text-xs text-gray-400 text-center py-6">No completed sets yet — finish a session to see your history.</p>
+      ) : (
+        <div className="space-y-2.5">
+          {completed.map((p, i) => {
+            const tone = { bg: 'bg-green-50', fg: 'text-green-700' };
+            return (
+              <div key={i} className="flex items-center gap-3">
+                <div className={"w-12 h-12 rounded-lg flex flex-col items-center justify-center flex-shrink-0 " + tone.bg + " " + tone.fg}>
+                  <span className="text-sm font-extrabold leading-none">{p.questionCount}q</span>
+                  <span className="text-[8px] font-bold tracking-wider mt-0.5 opacity-80">DONE</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[13.5px] font-semibold text-gray-900 truncate">{p.title}</p>
+                  <p className="text-[11px] text-gray-500 inline-flex items-center gap-1.5 mt-0.5">
+                    <span className="font-semibold text-gray-600">{p.classCode}</span>
+                    <FormatPill format={p.format} size="sm" />
+                  </p>
+                </div>
+                <button onClick={() => onRetake(p)} title="Retake" className="w-8 h-8 rounded-lg border border-gray-200 hover:border-[#023e8a] hover:text-[#023e8a] text-gray-500 flex items-center justify-center flex-shrink-0 transition-colors"><IconRetry /></button>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[13.5px] font-semibold text-gray-900 truncate">{p.title}</p>
-                <p className="text-[11px] text-gray-500 inline-flex items-center gap-1.5 mt-0.5">
-                  <span className="font-semibold text-gray-600">{p.classCode}</span>
-                  <FormatPill format={p.format} size="sm" />
-                  <span>· {p.date}</span>
-                </p>
-              </div>
-              <button title="Retake" className="w-8 h-8 rounded-lg border border-gray-200 hover:border-[#023e8a] hover:text-[#023e8a] text-gray-500 flex items-center justify-center flex-shrink-0 transition-colors"><IconRetry /></button>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
@@ -383,12 +429,16 @@ function CreateModal({
 }: {
   courses: Course[];
   onClose: () => void;
-  onGenerated: (questions: GeneratedQuestion[], meta: { courseId: number; materialTitle: string }) => void;
+  onGenerated: (questions: GeneratedQuestion[], meta: { courseId: number; materialTitle: string; format: 'short' | 'long' | 'mix' }) => void;
 }) {
   const [courseId, setCourseId] = useState<number | ''>(courses[0]?.id ?? '');
   const [materials, setMaterials] = useState<CourseMaterial[]>([]);
   const [materialId, setMaterialId] = useState<number | ''>('');
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
+  const [format, setFormat] = useState<'short' | 'long' | 'mix'>('short');
+  const [modalTab, setModalTab] = useState<'generate' | 'upload'>('generate');
+  const [examFile, setExamFile] = useState<File | null>(null);
+  const [examTitle, setExamTitle] = useState('');
   const [count, setCount] = useState(5);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
@@ -423,9 +473,9 @@ function CreateModal({
         source_material_id: Number(materialId),
         count,
         difficulty,
-        question_types: ['short_answer'],
+        question_types: format === 'short' ? ['short_answer'] : format === 'long' ? ['essay'] : ['short_answer', 'essay'],
       });
-      onGenerated(res.questions, { courseId: Number(courseId), materialTitle: selectedMaterial?.title ?? 'Uploaded file' });
+      onGenerated(res.questions, { courseId: Number(courseId), materialTitle: selectedMaterial?.title ?? 'Uploaded file', format });
       onClose();
     } catch {
       setError('Failed to generate questions. Make sure the material has been processed.');
@@ -438,14 +488,44 @@ function CreateModal({
     <div onClick={onClose} className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div onClick={e => e.stopPropagation()} className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
         <div className="px-6 pt-6 pb-4 border-b border-gray-100 flex items-start justify-between gap-4">
-          <div>
+          <div className="flex-1">
             <h2 className="text-xl font-extrabold text-gray-900">Create a practice set</h2>
-            <p className="text-[13px] text-gray-500 mt-1">Pick a processed material and the AI Tutor will generate short answer questions from it.</p>
+            <div className="flex gap-1 mt-3 bg-gray-100 rounded-lg p-1 w-fit">
+              <button onClick={() => setModalTab('generate')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${modalTab === 'generate' ? 'bg-white text-[#023e8a] shadow-sm' : 'text-gray-500'}`}>
+                AI Generate
+              </button>
+              <button onClick={() => setModalTab('upload')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${modalTab === 'upload' ? 'bg-white text-[#023e8a] shadow-sm' : 'text-gray-500'}`}>
+                Upload past exam
+              </button>
+            </div>
           </div>
           <button onClick={onClose} className="w-8 h-8 rounded-lg border border-gray-200 hover:bg-gray-50 flex items-center justify-center text-gray-500 flex-shrink-0"><IconClose /></button>
         </div>
 
         <div className="p-6 space-y-5 overflow-y-auto">
+          {modalTab === 'upload' ? (
+            <div className="space-y-4">
+              <div>
+                <p className="text-[10.5px] font-bold uppercase tracking-widest text-gray-400 mb-2">Exam title</p>
+                <input value={examTitle} onChange={e => setExamTitle(e.target.value)} placeholder="e.g. COMP2123 Mid-semester exam 2024"
+                  className="w-full h-10 px-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#023e8a]/20" />
+              </div>
+              <div>
+                <p className="text-[10.5px] font-bold uppercase tracking-widest text-gray-400 mb-2">Exam file</p>
+                <label className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-xl cursor-pointer transition-colors ${examFile ? 'border-[#023e8a] bg-[#023e8a]/5' : 'border-gray-200 hover:border-[#023e8a]/50 bg-gray-50'}`}>
+                  <input type="file" accept=".pdf,.docx" className="hidden" onChange={e => setExamFile(e.target.files?.[0] ?? null)} />
+                  {examFile ? (
+                    <div className="text-center"><p className="text-sm font-semibold text-[#023e8a]">{examFile.name}</p><p className="text-xs text-gray-400 mt-1">{(examFile.size/1024).toFixed(0)} KB · click to change</p></div>
+                  ) : (
+                    <div className="text-center"><p className="text-sm font-semibold text-gray-700">Drop exam PDF here or click to upload</p><p className="text-xs text-gray-400 mt-1">PDF or DOCX</p></div>
+                  )}
+                </label>
+              </div>
+              <p className="text-xs text-gray-400">The AI will analyse the exam structure and generate similar practice questions tailored to your exam style.</p>
+            </div>
+          ) : (<>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <p className="text-[10.5px] font-bold uppercase tracking-widest text-gray-400 mb-2">Class</p>
@@ -506,7 +586,16 @@ function CreateModal({
               ))}
             </div>
           </div>
+          <div>
+            <p className="text-[10.5px] font-bold uppercase tracking-widest text-gray-400 mb-2">Format</p>
+            <div className="flex gap-2">
+              {([['short', 'Short answer'], ['long', 'Long answer'], ['mix', 'Mix']] as const).map(([v, label]) => (
+                <button key={v} onClick={() => setFormat(v)} className={`flex-1 h-10 rounded-xl text-sm font-bold border transition-colors ${format === v ? 'bg-[#023e8a]/10 border-[#023e8a] text-[#023e8a]' : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'}`}>{label}</button>
+              ))}
+            </div>
+          </div>
 
+          </>)}
           {error && <p className="text-sm text-red-500">{error}</p>}
         </div>
 
@@ -515,8 +604,8 @@ function CreateModal({
           <div className="flex items-center gap-2">
             <button onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-200 text-[13px] font-semibold text-gray-700 hover:bg-white">Cancel</button>
             <button
-              onClick={handleGenerate}
-              disabled={generating || !materialId || !selectedIsReady}
+              onClick={modalTab === 'upload' ? () => alert('Past exam upload coming soon — your exam will be processed and used to generate targeted practice questions.') : handleGenerate}
+              disabled={modalTab === 'upload' ? !examFile || !examTitle : generating || !materialId || !selectedIsReady}
               className="px-4 py-2 rounded-xl bg-[#023e8a] hover:bg-[#03045E] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
             >
               {generating ? 'Generating…' : <><IconSparkle /> Generate set</>}
@@ -555,11 +644,11 @@ export default function PracticeQuestionsPage() {
 
   const visibleSets = useMemo(() => generatedSets.filter(s =>
     (statusFilter === 'all' || s.status === statusFilter) &&
-    (formatFilter === 'all' || formatFilter === 'mix' || s.format === formatFilter) &&
+    (formatFilter === 'all' || s.format === formatFilter) &&
     (classFilter === 'all' || s.classCode === classFilter)
   ), [generatedSets, statusFilter, formatFilter, classFilter]);
 
-  function handleGenerated(questions: GeneratedQuestion[], meta: { courseId: number; materialTitle: string }) {
+  function handleGenerated(questions: GeneratedQuestion[], meta: { courseId: number; materialTitle: string; format: 'short' | 'long' | 'mix' }) {
     const courseIdx = courses.findIndex((c: Course) => c.id === meta.courseId);
     const course = courses[courseIdx];
     const color = CLASS_COLORS[(courseIdx >= 0 ? courseIdx : 0) % CLASS_COLORS.length];
@@ -569,7 +658,7 @@ export default function PracticeQuestionsPage() {
       classCode: course?.code ?? '—',
       classColor: color,
       classBg: color + '1a',
-      format: 'short',
+      format: meta.format,
       source: meta.materialTitle,
       minutes: Math.ceil(questions.length * 3),
       questionCount: questions.length,
@@ -585,6 +674,12 @@ export default function PracticeQuestionsPage() {
   function handleFinish(score: number) {
     setFinalScore(score);
     setShowResults(true);
+    // Mark the most recent set as done
+    setGeneratedSets(prev => {
+      const updated = [...prev];
+      if (updated.length > 0) updated[0] = { ...updated[0], status: 'done' };
+      return updated;
+    });
   }
 
   function handleRetry() {
@@ -603,45 +698,26 @@ export default function PracticeQuestionsPage() {
           <div className="flex items-start justify-between gap-4 mb-5">
             <div>
               <h1 className="text-3xl font-extrabold text-gray-900 leading-tight">Practice Questions</h1>
-              <p className="text-[13.5px] text-gray-500 mt-1">Pick a processed material and the AI Tutor will generate short answer questions · AI scores each answer and gives feedback</p>
+              <p className="text-[13.5px] text-gray-500 mt-1">Generate AI practice questions from your materials · get scored feedback on every answer</p>
             </div>
             <button onClick={() => setShowCreate(true)} className="bg-[#023e8a] hover:bg-[#03045E] text-white text-sm font-semibold px-5 py-2.5 rounded-xl inline-flex items-center gap-2 transition-colors flex-shrink-0">
               <IconPlus /> Create Practice Set
             </button>
           </div>
 
-          {!showEmpty && (
-            <>
-              <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-4 mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-                <ChipRow label="Status" value={statusFilter} onChange={setStatusFilter} options={[
-                  { v: 'all', label: 'All' }, { v: 'not', label: 'Not started' }, { v: 'prog', label: 'In progress' }, { v: 'done', label: 'Completed' },
-                ]} />
-                <ChipRow label="Format" value={formatFilter} onChange={setFormatFilter} options={[
-                  { v: 'all', label: 'All' }, { v: 'short', label: 'Short answer' }, { v: 'long', label: 'Long answer' }, { v: 'mix', label: 'Mix' },
-                ]} />
-                <div className="flex items-center gap-2 ml-auto">
-                  <span className="text-[10.5px] font-bold uppercase tracking-widest text-gray-400">Class</span>
-                  <select value={classFilter} onChange={e => setClassFilter(e.target.value)} className="h-9 px-3 border border-gray-200 rounded-full text-[12.5px] font-semibold text-gray-700 bg-white">
-                    <option value="all">All classes</option>
-                    {courses.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div className="flex items-end justify-between mb-3">
-                <h2 className="text-[17px] font-bold text-gray-900 inline-flex items-center gap-2">
-                  Your practice sets
-                  <span className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-widest text-[#023e8a] bg-[#023e8a]/10 px-2 py-0.5 rounded-full"><IconSparkle /> Generated by AI Tutor</span>
-                </h2>
-                <span className="text-[12px] text-gray-500 font-medium">{visibleSets.length} ready to practice</span>
-              </div>
-            </>
-          )}
+          <div className="flex items-end justify-between mb-3">
+            <h2 className="text-[17px] font-bold text-gray-900 inline-flex items-center gap-2">
+              Your practice sets
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-widest text-[#023e8a] bg-[#023e8a]/10 px-2 py-0.5 rounded-full"><IconSparkle /> Generated by AI Tutor</span>
+            </h2>
+            <span className="text-[12px] text-gray-500 font-medium">{visibleSets.length} ready to practice</span>
+          </div>
 
           {showEmpty || visibleSets.length === 0 ? (
             <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-10 text-center">
               <div className="w-14 h-14 rounded-2xl bg-[#023e8a]/10 text-[#023e8a] flex items-center justify-center mx-auto mb-4"><IconUploadLg /></div>
               <h3 className="text-[18px] font-extrabold text-gray-900">No practice sets yet</h3>
-              <p className="text-[13.5px] text-gray-500 mt-1.5 max-w-md mx-auto">Upload and process your lecture slides or PDF, then click "Create Practice Set" to generate short answer questions.</p>
+              <p className="text-[13.5px] text-gray-500 mt-1.5 max-w-md mx-auto">Upload and process your lecture slides or PDF, then click "Create Practice Set" to generate questions.</p>
               <button onClick={() => { setShowEmpty(false); setShowCreate(true); }} className="mt-5 bg-[#023e8a] hover:bg-[#03045E] text-white text-sm font-semibold px-5 py-2.5 rounded-xl inline-flex items-center gap-2 transition-colors"><IconPlus /> Create your first practice set</button>
             </div>
           ) : (
@@ -660,7 +736,7 @@ export default function PracticeQuestionsPage() {
             </div>
           )}
 
-          {hasSession && !showEmpty && (
+          {hasSession && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
               <div className="lg:col-span-2">
                 <div className="flex items-center justify-between mb-3">
@@ -677,7 +753,7 @@ export default function PracticeQuestionsPage() {
                   onFinish={handleFinish}
                 />
               </div>
-              <PastSets />
+              <PastSets sets={generatedSets} onRetake={(s) => { setGeneratedQuestions(s.questions); setSessionKey(k => k + 1); setShowResults(false); }} />
             </div>
           )}
 
