@@ -15,6 +15,7 @@ MAX_TOKENS = {
     "questions": 8192,
     "feedback":  4096,
     "exam":      4096,
+    "notes":     4096,
 }
 
 def get_client():
