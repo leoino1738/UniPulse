@@ -92,6 +92,9 @@ def _extract_text(material: CourseMaterial, db: Session) -> str:
     elif material.type == MaterialType.SLIDES:
         from services.content_pipeline.slide_parser import extract_slides
         return extract_slides(material.file_url)
+    elif material.type == MaterialType.DOCX:
+        from services.content_pipeline.docx_parser import extract_docx
+        return extract_docx(material.file_url)
     elif material.type == MaterialType.LECTURE_RECORDING:
         from services.content_pipeline.audio_transcriber import transcribe
         transcript = transcribe(material.file_url, material.id, db)

@@ -2,6 +2,8 @@ import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppTopBar from '../components/AppTopBar';
 import AppSidebar from '../components/AppSidebar';
+import { useCourses, useCourseMaterials } from '../hooks/useCourses';
+import { generateNotesForMaterial } from '../services/notes-service';
 
 // ─── Static demo data ─────────────────────────────────────────────────────────
 
@@ -359,28 +361,171 @@ function EmptyEditor({ onNew }: { onNew: () => void }) {
   );
 }
 
+function GenerateModal({
+  onClose,
+  onGenerate,
+  isGenerating,
+  error,
+}: {
+  onClose: () => void;
+  onGenerate: (courseId: number, materialId: number) => void;
+  isGenerating: boolean;
+  error: string | null;
+}) {
+  const { courses } = useCourses();
+  const [selCourseId, setSelCourseId] = useState<number | null>(null);
+  const { materials } = useCourseMaterials(selCourseId);
+  const [selMaterialId, setSelMaterialId] = useState<number | null>(null);
+
+  const ready = selCourseId !== null && selMaterialId !== null && !isGenerating;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 relative z-10">
+        <h2 className="text-[18px] font-extrabold tracking-tight mb-1">Generate AI Study Notes</h2>
+        <p className="text-[13px] text-gray-500 mb-5">
+          Select a processed course material to generate structured notes with headings, key terms, and summaries.
+        </p>
+
+        <div className="space-y-3">
+          <div>
+            <label className="text-[11.5px] font-bold text-gray-600 uppercase tracking-wider block mb-1.5">Course</label>
+            <select
+              className="w-full h-10 px-3 border border-gray-200 rounded-lg text-[13px] text-gray-900 bg-white"
+              value={selCourseId ?? ''}
+              onChange={e => { setSelCourseId(Number(e.target.value) || null); setSelMaterialId(null); }}
+            >
+              <option value="">Select a course…</option>
+              {courses.map(c => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
+            </select>
+          </div>
+
+          <div>
+            <label className="text-[11.5px] font-bold text-gray-600 uppercase tracking-wider block mb-1.5">Material</label>
+            <select
+              className="w-full h-10 px-3 border border-gray-200 rounded-lg text-[13px] text-gray-900 bg-white disabled:opacity-50"
+              value={selMaterialId ?? ''}
+              onChange={e => setSelMaterialId(Number(e.target.value) || null)}
+              disabled={!selCourseId}
+            >
+              <option value="">Select a material…</option>
+              {materials.filter(m => m.processing_status === 'completed').map(m =>
+                <option key={m.id} value={m.id}>{m.title}</option>
+              )}
+            </select>
+            {selCourseId && materials.length > 0 && materials.filter(m => m.processing_status === 'completed').length === 0 && (
+              <p className="text-[11.5px] text-amber-600 mt-1">No completed materials found — upload and process a file first.</p>
+            )}
+          </div>
+        </div>
+
+        {error && (
+          <p className="text-[12px] text-red-600 mt-3 bg-red-50 px-3 py-2 rounded-lg">{error}</p>
+        )}
+
+        <div className="flex gap-2 mt-5">
+          <button onClick={onClose} className="flex-1 h-10 rounded-lg border border-gray-200 text-[13px] font-semibold text-gray-700 hover:bg-gray-50">
+            Cancel
+          </button>
+          <button
+            onClick={() => selCourseId && selMaterialId && onGenerate(selCourseId, selMaterialId)}
+            disabled={!ready}
+            className="flex-1 h-10 rounded-lg bg-[#023e8a] hover:bg-[#03045E] disabled:opacity-50 text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+          >
+            {isGenerating ? <><IconRefresh /> Generating…</> : <><IconSparkle /> Generate</>}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function NotesPage() {
   const navigate = useNavigate();
 
+  const [notes, setNotes] = useState<Note[]>(NOTES);
   const [selectedId, setSelectedId] = useState<string | null>('1');
+  const [isNewNote, setIsNewNote] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
   const [classFilter, setClassFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'recent' | 'alpha'>('recent');
   const [search, setSearch] = useState('');
   const [aiCollapsed, setAiCollapsed] = useState(false);
+  const [showGenerateModal, setShowGenerateModal] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState<string | null>(null);
 
   const visibleNotes = useMemo(() => {
-    let list = NOTES.filter(
-      n =>
+    let list = notes.filter(
+      (n: Note) =>
         (classFilter === 'all' || n.classCode === classFilter) &&
         (search === '' || n.title.toLowerCase().includes(search.toLowerCase()) || n.preview.toLowerCase().includes(search.toLowerCase()))
     );
-    if (sortBy === 'alpha') list = [...list].sort((a, b) => a.title.localeCompare(b.title));
+    if (sortBy === 'alpha') list = [...list].sort((a: Note, b: Note) => a.title.localeCompare(b.title));
     return list;
-  }, [classFilter, sortBy, search]);
+  }, [notes, classFilter, sortBy, search]);
 
-  const note = NOTES.find(n => n.id === selectedId) ?? null;
+  const note = isNewNote ? null : (notes.find((n: Note) => n.id === selectedId) ?? null);
+
+  const openNewNote = () => { setIsNewNote(true); setSelectedId(null); setNewTitle(''); };
+  const selectNote = (id: string) => { setSelectedId(id); setIsNewNote(false); };
+
+  const saveNewNote = () => {
+    const bodyEl = document.getElementById('notes-editor-body');
+    const body = bodyEl?.innerHTML ?? '';
+    const preview = (bodyEl as HTMLElement | null)?.innerText?.slice(0, 180) ?? '';
+    const title = newTitle.trim() || 'Untitled note';
+    const id = Date.now().toString();
+    const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const newNote: Note = {
+      id, title,
+      classCode: '', classColor: '#023e8a', classBg: 'rgba(2,62,138,0.10)',
+      preview, body,
+      edited: 'just now', createdLabel: today,
+      summary: '', keyPoints: [],
+    };
+    setNotes((prev: Note[]) => [newNote, ...prev]);
+    setIsNewNote(false);
+    setSelectedId(id);
+    setNewTitle('');
+  };
+
+  const handleGenerate = async (courseId: number, materialId: number) => {
+    setIsGenerating(true);
+    setGenerateError(null);
+    try {
+      const result = await generateNotesForMaterial(courseId, materialId);
+      const body = result.sections
+        .map(s => `<h2>${s.heading}</h2><p>${s.summary}</p><p><em>Key terms: ${s.key_terms.join(', ')}</em></p>`)
+        .join('\n');
+      const id = `gen-${result.material_id}`;
+      const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      const generated: Note = {
+        id, title: result.material_title,
+        classCode: '', classColor: '#023e8a', classBg: 'rgba(2,62,138,0.10)',
+        preview: result.sections[0]?.summary?.slice(0, 180) ?? '',
+        body, edited: 'just now', createdLabel: today,
+        linkedMaterial: result.material_title,
+        summary: result.sections.map(s => s.summary).join(' '),
+        keyPoints: result.key_concepts,
+      };
+      setNotes((prev: Note[]) => {
+        const idx = prev.findIndex((n: Note) => n.id === id);
+        if (idx >= 0) { const next = [...prev]; next[idx] = generated; return next; }
+        return [generated, ...prev];
+      });
+      setShowGenerateModal(false);
+      setIsNewNote(false);
+      setSelectedId(id);
+    } catch {
+      setGenerateError('Failed to generate notes. Make sure the material has been fully processed.');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   const runCmd = (cmd: string, arg?: string) => {
     document.execCommand(cmd, false, arg);
@@ -398,14 +543,22 @@ export default function NotesPage() {
           <div className="flex items-center justify-between px-7 py-4 border-b border-gray-100 bg-white flex-shrink-0">
             <div>
               <h1 className="text-[22px] font-extrabold tracking-tight">Notes</h1>
-              <p className="text-[12px] text-gray-500 mt-0.5">{NOTES.length} notes · linked to 8 materials · last synced 2 min ago</p>
+              <p className="text-[12px] text-gray-500 mt-0.5">{notes.length} notes · last synced 2 min ago</p>
             </div>
-            <button
-              onClick={() => setSelectedId(null)}
-              className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-[13px] font-semibold transition-colors"
-            >
-              <IconPlus /> New Note
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowGenerateModal(true)}
+                className="inline-flex items-center gap-2 h-9 px-4 rounded-lg border border-gray-200 hover:border-[#023e8a] hover:text-[#023e8a] text-gray-700 text-[13px] font-semibold transition-colors"
+              >
+                <IconSparkle /> Generate from material
+              </button>
+              <button
+                onClick={openNewNote}
+                className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-[13px] font-semibold transition-colors"
+              >
+                <IconPlus /> New Note
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-1 min-h-0">
@@ -428,7 +581,7 @@ export default function NotesPage() {
                     className="flex-1 h-8 px-2.5 pr-7 border border-gray-200 rounded-lg text-[12px] font-semibold text-gray-600 bg-white cursor-pointer"
                   >
                     <option value="all">All classes</option>
-                    {Array.from(new Set(NOTES.map(n => n.classCode))).map(c => <option key={c} value={c}>{c}</option>)}
+                    {Array.from(new Set(notes.map((n: Note) => n.classCode).filter(Boolean))).map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                   <select
                     value={sortBy}
@@ -445,7 +598,7 @@ export default function NotesPage() {
                   <p className="text-center text-xs text-gray-400 py-8">No notes match your filters</p>
                 ) : (
                   visibleNotes.map(n => (
-                    <NoteRow key={n.id} note={n} active={selectedId === n.id} onSelect={() => setSelectedId(n.id)} />
+                    <NoteRow key={n.id} note={n} active={!isNewNote && selectedId === n.id} onSelect={() => selectNote(n.id)} />
                   ))
                 )}
               </div>
@@ -453,8 +606,44 @@ export default function NotesPage() {
 
             {/* Editor */}
             <section className="flex-1 bg-white flex flex-col min-w-0">
-              {!note ? (
-                <EmptyEditor onNew={() => setSelectedId('1')} />
+              {isNewNote ? (
+                <>
+                  <div className="flex items-center gap-3 flex-wrap px-7 py-3 border-b border-gray-100">
+                    <span className="text-[11.5px] text-gray-400 font-medium">New note — start typing below</span>
+                    <div className="flex-1" />
+                    <button
+                      type="button"
+                      onClick={saveNewNote}
+                      className="h-7 px-3 rounded-md bg-[#023e8a] hover:bg-[#03045E] text-white text-[11.5px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      Save
+                    </button>
+                    <button type="button" className="h-7 w-7 rounded-md text-red-600 hover:bg-red-50 inline-flex items-center justify-center" onClick={() => setIsNewNote(false)}><IconTrash /></button>
+                  </div>
+                  <input
+                    autoFocus
+                    value={newTitle}
+                    onChange={(e: { target: HTMLInputElement }) => setNewTitle(e.target.value)}
+                    onKeyDown={(e: { key: string; preventDefault(): void }) => { if (e.key === 'Tab') { e.preventDefault(); document.getElementById('notes-editor-body')?.focus(); } }}
+                    placeholder="Untitled note"
+                    className="px-7 pt-5 pb-2 text-[30px] font-extrabold tracking-tight leading-tight outline-none bg-transparent border-0 w-full"
+                  />
+                  <FormatToolbar onCmd={runCmd} />
+                  <div
+                    id="notes-editor-body"
+                    contentEditable
+                    suppressContentEditableWarning
+                    className="flex-1 overflow-y-auto px-7 py-6 outline-none text-[15px] leading-relaxed text-gray-800 [&_h2]:text-[22px] [&_h2]:font-bold [&_h2]:tracking-tight [&_h2]:mt-6 [&_h2]:mb-2.5 [&_h2]:text-gray-900 [&_h3]:text-[17px] [&_h3]:font-bold [&_h3]:tracking-tight [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-gray-900 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-3.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-3.5 [&_li]:my-1 [&_code]:bg-gray-100 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-[13.5px] [&_code]:text-[#023e8a] [&_code]:font-mono [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:px-4 [&_pre]:py-3.5 [&_pre]:rounded-xl [&_pre]:my-3.5 [&_pre]:overflow-x-auto [&_pre]:text-[13px] [&_pre]:font-mono [&_pre_code]:bg-transparent [&_pre_code]:text-inherit [&_pre_code]:px-0 [&_blockquote]:border-l-[3px] [&_blockquote]:border-[#023e8a] [&_blockquote]:pl-3.5 [&_blockquote]:my-3.5 [&_blockquote]:italic [&_blockquote]:text-gray-500 [&_strong]:font-bold [&_strong]:text-gray-900"
+                  />
+                  <div className="flex items-center justify-between px-7 py-2.5 border-t border-gray-100 bg-gray-50/40 text-[11.5px] text-gray-400 font-medium">
+                    <span className="inline-flex items-center gap-1.5 text-green-600">
+                      <span className="w-1.5 h-1.5 rounded-full bg-green-600" /> Ready to save
+                    </span>
+                    <span>New note</span>
+                  </div>
+                </>
+              ) : !note ? (
+                <EmptyEditor onNew={openNewNote} />
               ) : (
                 <>
                   <div className="flex items-center gap-3 flex-wrap px-7 py-3 border-b border-gray-100">
@@ -521,6 +710,15 @@ export default function NotesPage() {
           </div>
         </main>
       </div>
+
+      {showGenerateModal && (
+        <GenerateModal
+          onClose={() => { setShowGenerateModal(false); setGenerateError(null); }}
+          onGenerate={handleGenerate}
+          isGenerating={isGenerating}
+          error={generateError}
+        />
+      )}
     </div>
   );
 }

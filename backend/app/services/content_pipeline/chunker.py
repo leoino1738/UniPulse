@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 _SLIDE_MARKER = re.compile(r"^\[Slide (\d+)\]\s*$", re.MULTILINE)
 _PAGE_MARKER = re.compile(r"^\[Page (\d+)\]\s*$", re.MULTILINE)
+_SECTION_MARKER = re.compile(r"^\[Section (\d+)\]\s*$", re.MULTILINE)
 _NUMBERED_HEADING = re.compile(r"^\s*(\d+(?:\.\d+)*\.?)\s+(.{3,80})$")
 _ALLCAPS_HEADING = re.compile(r"^\s*([A-Z][A-Z0-9 \-:&,'/]{3,80})\s*$")
 
@@ -34,6 +35,8 @@ def chunk_text(text: str, material_type: MaterialType) -> List[ChunkData]:
         return _chunk_slides(text)
     if material_type == MaterialType.PDF:
         return _chunk_pdf(text)
+    if material_type == MaterialType.DOCX:
+        return _chunk_docx(text)
     # Lecture recordings / other: one chunk, no source numbers
     return [ChunkData(title=_first_line(text) or "Content", content=text.strip())]
 
@@ -53,6 +56,22 @@ def _chunk_slides(text: str) -> List[ChunkData]:
             ChunkData(title=title, content=body, source_slide_numbers=[num])
         )
     logger.info(f"Chunked PPTX into {len(chunks)} chunks")
+    return chunks
+
+
+def _chunk_docx(text: str) -> List[ChunkData]:
+    sections = _split_by_marker(text, _SECTION_MARKER)
+    if not sections:
+        return [ChunkData(title=_first_line(text) or "Document", content=text.strip())]
+
+    chunks: List[ChunkData] = []
+    for num, body in sections:
+        body = body.strip()
+        if not body:
+            continue
+        title = _first_line(body) or f"Section {num}"
+        chunks.append(ChunkData(title=title, content=body, source_slide_numbers=[num]))
+    logger.info(f"Chunked DOCX into {len(chunks)} chunks")
     return chunks
 
 

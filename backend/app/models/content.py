@@ -9,6 +9,7 @@ class MaterialType(str, Enum):
     LECTURE_RECORDING = "lecture_recording"
     SLIDES = "slides"
     PDF = "pdf"
+    DOCX = "docx"
     TUTORIAL = "tutorial"
     WORKSHEET = "worksheet"
 
