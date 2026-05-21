@@ -1,14 +1,24 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppTopBar from '../components/AppTopBar';
 import AppSidebar from '../components/AppSidebar';
 import { useCourses, useCourseMaterials } from '../hooks/useCourses';
-import { generateNotesForMaterial } from '../services/notes-service';
+import {
+  generateNotesForMaterial,
+  getAllNotes,
+  saveNoteEdits,
+  resetNote,
+  type AllNotesListItem,
+  type GeneratedNotesResponse,
+  type NoteSection,
+} from '../services/notes-service';
 
-// ─── Static demo data ─────────────────────────────────────────────────────────
+// ─── Types & helpers ──────────────────────────────────────────────────────────
 
 interface Note {
-  id: string;
+  id: string;                       // stable id; uses `gen-<material_id>` for API-backed notes, ad-hoc id for local notes
+  material_id: number | null;       // null for local-only notes that haven't been generated
+  course_id: number | null;
   title: string;
   classCode: string;
   classColor: string;
@@ -20,157 +30,94 @@ interface Note {
   linkedMaterial?: string;
   summary: string;
   keyPoints: string[];
+  hasUserEdits: boolean;
+  updatedAt: string | null;
 }
 
-const NOTES: Note[] = [
-  {
-    id: '1',
-    title: "Dijkstra's shortest paths — walkthrough",
-    classCode: 'COMP2123',
-    classColor: '#023e8a',
-    classBg: 'rgba(2,62,138,0.10)',
-    preview:
-      'Worked through SSSP on the example graph from class. Initialise distances to ∞, source = 0, repeatedly extract the min-distance vertex and relax its edges. Key invariant: once popped, distance is final…',
-    edited: '2h ago',
-    createdLabel: 'Apr 30, 2025',
-    linkedMaterial: 'Lecture 8 — Graph algorithms.pdf',
-    summary:
-      "A walkthrough of Dijkstra's algorithm for single-source shortest paths on graphs with non-negative weights — covering the greedy invariant, the priority-queue based implementation, and complexity with binary vs. Fibonacci heaps. Includes a worked example tracing distance updates step-by-step.",
-    keyPoints: [
-      'Dijkstra requires non-negative edge weights — use Bellman-Ford otherwise.',
-      'Greedy invariant: the vertex with the smallest tentative distance is finalised on pop.',
-      'Complexity with a binary heap is O((V+E) log V).',
-      'Worked example demonstrates relaxation order A → C → B → D with edge weights 4, 2, 1, 8, 3.',
-      'Common mistake on the assignment: scanning instead of using a priority queue.',
-    ],
-    body: `<p><strong>Single-source shortest paths (SSSP)</strong> on a weighted graph with non-negative edges. Worked example uses the graph from <em>Lecture 8</em>.</p>
-<h2>The algorithm in plain words</h2>
-<p>Maintain a tentative distance from the source <code>s</code> to every other vertex. Repeatedly pick the unvisited vertex with the <strong>smallest</strong> tentative distance, mark it visited, and relax all its outgoing edges.</p>
-<h3>Steps</h3>
-<ol>
-  <li>Initialise <code>dist[s] = 0</code> and <code>dist[v] = ∞</code> for every other v.</li>
-  <li>Push all vertices into a min-priority queue keyed by <code>dist</code>.</li>
-  <li>Pop the vertex <code>u</code> with smallest dist.</li>
-  <li>For each edge <code>(u, v, w)</code>, if <code>dist[u] + w &lt; dist[v]</code>, update <code>dist[v]</code> and store predecessor.</li>
-  <li>Repeat until the queue is empty.</li>
-</ol>
-<h3>Why it works</h3>
-<ul>
-  <li>Edges are <strong>non-negative</strong>, so once we pop <code>u</code> with the smallest known distance, no future relaxation can do better.</li>
-  <li>This is the same invariant as the greedy proof we did in tute 7.</li>
-  <li>For negative edges, use <em>Bellman-Ford</em> instead.</li>
-</ul>
-<h3>Complexity</h3>
-<p>Using a binary heap PQ: <code>O((V + E) log V)</code>. With a Fibonacci heap: <code>O(E + V log V)</code>.</p>
-<pre><code>dist[A] = 0
-relax A→B (w=4): dist[B] = 4
-relax A→C (w=2): dist[C] = 2
-pop C  →  relax C→B (w=1): dist[B] = 3
-                relax C→D (w=8): dist[D] = 10
-pop B  →  relax B→D (w=3): dist[D] = 6
-pop D  →  done.</code></pre>
-<blockquote>Watch out: a wrong answer in the assignment usually comes from <strong>not</strong> using a min-priority queue (just scanning instead) — you'll still get the right answer but the complexity bound is off.</blockquote>`,
-  },
-  {
-    id: '2',
-    title: 'Polymorphism — overriding vs overloading',
-    classCode: 'INFO1113',
-    classColor: '#0099B8',
-    classBg: 'rgba(0,153,184,0.12)',
-    preview:
-      "Override = same signature, runtime dispatch. Overload = same name, different params, resolved at compile time. Don't confuse with shadowing. Java uses dynamic dispatch on instance methods only…",
-    edited: 'yesterday',
-    createdLabel: 'Apr 29, 2025',
-    linkedMaterial: 'Tute 5 starter code.docx',
-    summary: 'Side-by-side of Java method overriding vs. overloading with a focus on dispatch semantics, common pitfalls with static methods, and worked tute examples.',
-    keyPoints: [
-      'Overriding = same signature, dynamic dispatch on instance methods.',
-      'Overloading = same name, different parameter list, compile-time resolution.',
-      'Static methods are hidden, not overridden — be careful.',
-      'Use @Override to catch signature mistakes at compile time.',
-    ],
-    body: `<p><strong>Overriding</strong> and <strong>overloading</strong> are easy to mix up. Quick rules:</p>
-<ul>
-  <li><strong>Override:</strong> child class redefines a parent's method with the <em>same</em> signature. Resolved at runtime (dynamic dispatch).</li>
-  <li><strong>Overload:</strong> same name, different parameter list, same class or subclass. Resolved at compile time.</li>
-</ul>
-<h3>Gotchas</h3>
-<ul>
-  <li>Static methods are <em>hidden</em>, not overridden.</li>
-  <li>Use <code>@Override</code> to catch signature typos.</li>
-</ul>`,
-  },
-  {
-    id: '3',
-    title: 'Indifference curves & MRS',
-    classCode: 'ECON1001',
-    classColor: '#7C3AED',
-    classBg: 'rgba(124,58,237,0.12)',
-    preview:
-      'MRS = slope of the indifference curve = MUx / MUy. Convex curves → diminishing MRS. Budget line tangent to highest IC = consumer optimum…',
-    edited: '2 days ago',
-    createdLabel: 'Apr 27, 2025',
-    summary: 'Consumer theory recap: indifference curves, MRS as the slope, and the tangency condition for the optimal bundle along the budget line.',
-    keyPoints: [
-      'MRS = MUx / MUy = slope of the indifference curve.',
-      'Convex curves imply diminishing MRS.',
-      'Optimum: budget line tangent to highest reachable IC.',
-    ],
-    body: `<p>Recap of consumer theory.</p>
-<h3>MRS</h3>
-<p>The marginal rate of substitution is the slope of the indifference curve: <code>MRS = MUx / MUy</code>. Convex curves give a diminishing MRS as x increases.</p>
-<h3>Optimum</h3>
-<p>Where the budget line is tangent to the highest reachable indifference curve.</p>`,
-  },
-  {
-    id: '4',
-    title: 'Lab 4 — Maximum likelihood estimators',
-    classCode: 'STAT2011',
-    classColor: '#D97706',
-    classBg: 'rgba(217,119,6,0.12)',
-    preview:
-      'Set up the likelihood, take log, differentiate, set to zero. Worked example for Poisson(λ): MLE = sample mean. Checked second derivative for max. Variance via Fisher info next session…',
-    edited: '3 days ago',
-    createdLabel: 'Apr 26, 2025',
-    linkedMaterial: 'Lab 4 brief.pdf',
-    summary: 'Step-by-step MLE derivation with a Poisson worked example, including the second-derivative check and a forward pointer to Fisher information.',
-    keyPoints: [
-      'MLE recipe: write likelihood → log → differentiate → solve.',
-      'Poisson(λ) MLE is the sample mean.',
-      'Second derivative confirms a maximum.',
-      'Variance via Fisher information (next session).',
-    ],
-    body: `<p>Standard MLE workflow with a Poisson example.</p>
-<ol>
-  <li>Write the likelihood <code>L(λ; x)</code>.</li>
-  <li>Take <code>log L</code> for a cleaner derivative.</li>
-  <li>Differentiate and set to zero.</li>
-  <li>Check the second derivative for a maximum.</li>
-</ol>
-<p>For <code>X ~ Poisson(λ)</code>, the MLE is the sample mean <code>x̄</code>.</p>`,
-  },
-  {
-    id: '5',
-    title: 'Soundness vs validity',
-    classCode: 'PHIL1012',
-    classColor: '#059669',
-    classBg: 'rgba(5,150,105,0.12)',
-    preview:
-      'Valid: if premises true then conclusion must be true. Sound: valid AND premises actually true. All sound arguments are valid; not vice versa. Counterexamples target validity, not soundness…',
-    edited: 'Apr 28',
-    createdLabel: 'Apr 25, 2025',
-    summary: 'Distinction between validity and soundness, with the rule that counterexamples target validity (truth-preservation) and not soundness.',
-    keyPoints: [
-      'Valid = premises true → conclusion must be true.',
-      'Sound = valid AND premises true.',
-      'Counterexamples falsify validity, not soundness directly.',
-    ],
-    body: `<h3>Validity</h3>
-<p>An argument is <strong>valid</strong> if it's impossible for all premises to be true and the conclusion false.</p>
-<h3>Soundness</h3>
-<p>A sound argument is valid <em>and</em> has all true premises.</p>`,
-  },
-];
+const CLASS_COLORS = ['#023e8a', '#0099B8', '#7C3AED', '#D97706', '#059669', '#DC2626', '#64748b'];
+
+function colorForCourse(courseId: number | null): { color: string; bg: string } {
+  if (courseId == null) return { color: '#023e8a', bg: 'rgba(2,62,138,0.10)' };
+  const color = CLASS_COLORS[courseId % CLASS_COLORS.length];
+  return { color, bg: `${color}1a` };
+}
+
+function sectionsToHtml(sections: NoteSection[]): string {
+  return sections
+    .map(
+      s =>
+        `<h2>${s.heading}</h2><p>${s.summary}</p>${
+          s.key_terms?.length
+            ? `<p><em>Key terms: ${s.key_terms.join(', ')}</em></p>`
+            : ''
+        }`,
+    )
+    .join('\n');
+}
+
+function previewFromHtml(html: string, fallback = ''): string {
+  if (typeof document === 'undefined') return fallback;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  const text = (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+  return text.slice(0, 180) || fallback;
+}
+
+function relativeLabel(iso: string | null): string {
+  if (!iso) return 'unsaved';
+  const d = new Date(iso);
+  const now = Date.now();
+  const diffMs = now - d.getTime();
+  const diffMin = Math.floor(diffMs / 60_000);
+  if (diffMin < 1) return 'just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffH = Math.floor(diffMin / 60);
+  if (diffH < 24) return `${diffH}h ago`;
+  const diffD = Math.floor(diffH / 24);
+  if (diffD < 7) return `${diffD}d ago`;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function fullDateLabel(iso: string | null): string {
+  if (!iso) return new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function listItemToNote(item: AllNotesListItem): Note {
+  const { color, bg } = colorForCourse(item.course_id);
+  return {
+    id: `gen-${item.material_id}`,
+    material_id: item.material_id,
+    course_id: item.course_id,
+    title: item.material_title,
+    classCode: item.course_code,
+    classColor: color,
+    classBg: bg,
+    preview: item.key_concepts.slice(0, 4).join(' · '),
+    body: '',
+    edited: relativeLabel(item.updated_at),
+    createdLabel: fullDateLabel(item.updated_at),
+    linkedMaterial: item.material_title,
+    summary: '',
+    keyPoints: item.key_concepts,
+    hasUserEdits: item.has_user_edits,
+    updatedAt: item.updated_at,
+  };
+}
+
+function applyFullResponse(note: Note, resp: GeneratedNotesResponse): Note {
+  const aiBody = sectionsToHtml(resp.sections);
+  const body = resp.user_content ?? aiBody;
+  return {
+    ...note,
+    title: resp.material_title,
+    body,
+    preview: previewFromHtml(body, note.preview),
+    summary: resp.sections.map(s => s.summary).join(' '),
+    keyPoints: resp.key_concepts,
+    hasUserEdits: Boolean(resp.user_content),
+  };
+}
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -213,10 +160,16 @@ function NoteRow({ note, active, onSelect }: { note: Note; active: boolean; onSe
         <span className="text-[10.5px] text-gray-400 font-medium flex-shrink-0">{note.edited}</span>
       </div>
       <div className="flex items-center gap-2">
-        <span className="text-[10px] font-bold tracking-wider px-1.5 py-0.5 rounded-full" style={{ background: note.classBg, color: note.classColor }}>
-          {note.classCode}
-        </span>
-        {note.linkedMaterial && <span className="text-[10.5px] text-gray-400">· {note.linkedMaterial.length > 22 ? 'Linked' : 'Linked to material'}</span>}
+        {note.classCode && (
+          <span className="text-[10px] font-bold tracking-wider px-1.5 py-0.5 rounded-full" style={{ background: note.classBg, color: note.classColor }}>
+            {note.classCode}
+          </span>
+        )}
+        {note.hasUserEdits && (
+          <span className="text-[9.5px] font-bold tracking-wider px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700">
+            EDITED
+          </span>
+        )}
       </div>
       <p className="text-[11.5px] text-gray-500 leading-snug line-clamp-2">{note.preview}</p>
     </button>
@@ -262,7 +215,21 @@ function FormatToolbar({ onCmd }: { onCmd: (cmd: string, arg?: string) => void }
   );
 }
 
-function AIPanel({ note, collapsed, onToggle, onAskTutor }: { note: Note; collapsed: boolean; onToggle: () => void; onAskTutor: () => void }) {
+function AIPanel({
+  note,
+  collapsed,
+  onToggle,
+  onAskTutor,
+  onRegenerate,
+  isResetting,
+}: {
+  note: Note;
+  collapsed: boolean;
+  onToggle: () => void;
+  onAskTutor: () => void;
+  onRegenerate: () => void;
+  isResetting: boolean;
+}) {
   if (collapsed) {
     return (
       <aside className="border-l border-gray-100 bg-white flex flex-col items-center py-4 gap-3 w-14 flex-shrink-0">
@@ -271,6 +238,7 @@ function AIPanel({ note, collapsed, onToggle, onAskTutor }: { note: Note; collap
       </aside>
     );
   }
+  const canRegenerate = note.material_id !== null;
   return (
     <aside className="w-[340px] flex-shrink-0 border-l border-gray-100 bg-white flex flex-col">
       <div className="flex items-center justify-between px-5 pt-4 pb-1">
@@ -294,21 +262,25 @@ function AIPanel({ note, collapsed, onToggle, onAskTutor }: { note: Note; collap
           <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-widest uppercase text-white/65 mb-2">
             <IconSparkle /> Summary
           </span>
-          <p className="text-[13.5px] leading-relaxed text-white/95" style={{ textWrap: 'pretty' as const }}>{note.summary}</p>
+          <p className="text-[13.5px] leading-relaxed text-white/95" style={{ textWrap: 'pretty' as const }}>{note.summary || 'Open this note to see the AI summary.'}</p>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto px-5">
         <p className="text-[10.5px] font-bold tracking-widest text-gray-400 uppercase mb-2.5">Key points</p>
         <div className="space-y-1.5">
-          {note.keyPoints.map((p, i) => (
-            <div key={i} className="flex items-start gap-2.5 p-3 border border-gray-100 rounded-xl">
-              <span className="w-5.5 h-5.5 rounded-md bg-[#023e8a]/10 text-[#023e8a] font-extrabold text-[11px] flex items-center justify-center flex-shrink-0" style={{ width: 22, height: 22 }}>
-                {i + 1}
-              </span>
-              <span className="text-[13px] leading-snug text-gray-700">{p}</span>
-            </div>
-          ))}
+          {note.keyPoints.length === 0 ? (
+            <p className="text-[12px] text-gray-400 italic">No key points yet.</p>
+          ) : (
+            note.keyPoints.map((p, i) => (
+              <div key={i} className="flex items-start gap-2.5 p-3 border border-gray-100 rounded-xl">
+                <span className="w-5.5 h-5.5 rounded-md bg-[#023e8a]/10 text-[#023e8a] font-extrabold text-[11px] flex items-center justify-center flex-shrink-0" style={{ width: 22, height: 22 }}>
+                  {i + 1}
+                </span>
+                <span className="text-[13px] leading-snug text-gray-700">{p}</span>
+              </div>
+            ))
+          )}
         </div>
       </div>
 
@@ -326,8 +298,13 @@ function AIPanel({ note, collapsed, onToggle, onAskTutor }: { note: Note; collap
           <IconArrowRight />
         </button>
         <div className="flex gap-1.5">
-          <button className="flex-1 h-9 px-3 rounded-lg border border-gray-200 hover:border-gray-300 text-[11.5px] font-semibold text-gray-600 inline-flex items-center justify-center gap-1.5">
-            <IconRefresh /> Regenerate
+          <button
+            onClick={onRegenerate}
+            disabled={!canRegenerate || isResetting}
+            title={canRegenerate ? 'Discard edits and show the AI-generated notes' : 'Generate from a material first'}
+            className="flex-1 h-9 px-3 rounded-lg border border-gray-200 hover:border-gray-300 text-[11.5px] font-semibold text-gray-600 inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <IconRefresh /> {isResetting ? 'Resetting…' : 'Regenerate'}
           </button>
           <button className="flex-1 h-9 px-3 rounded-lg border border-gray-200 hover:border-gray-300 text-[11.5px] font-semibold text-gray-600 inline-flex items-center justify-center gap-1.5">
             <IconExport /> Export
@@ -443,11 +420,13 @@ function GenerateModal({
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
+
 export default function NotesPage() {
   const navigate = useNavigate();
 
-  const [notes, setNotes] = useState<Note[]>(NOTES);
-  const [selectedId, setSelectedId] = useState<string | null>('1');
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isNewNote, setIsNewNote] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [classFilter, setClassFilter] = useState<string>('all');
@@ -458,11 +437,43 @@ export default function NotesPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
 
+  const [isListLoading, setIsListLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [isResetting, setIsResetting] = useState(false);
+  const editorRef = useRef<HTMLDivElement | null>(null);
+
+  // Bootstrap: load all notes for the current user
+  useEffect(() => {
+    let cancelled = false;
+    setIsListLoading(true);
+    getAllNotes()
+      .then(list => {
+        if (cancelled) return;
+        const mapped = list.map(listItemToNote);
+        setNotes(mapped);
+        if (mapped.length > 0) setSelectedId(mapped[0].id);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setListError('Failed to load your notes. Please refresh and try again.');
+      })
+      .finally(() => {
+        if (!cancelled) setIsListLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const visibleNotes = useMemo(() => {
     let list = notes.filter(
       (n: Note) =>
         (classFilter === 'all' || n.classCode === classFilter) &&
-        (search === '' || n.title.toLowerCase().includes(search.toLowerCase()) || n.preview.toLowerCase().includes(search.toLowerCase()))
+        (search === '' ||
+          n.title.toLowerCase().includes(search.toLowerCase()) ||
+          n.preview.toLowerCase().includes(search.toLowerCase())),
     );
     if (sortBy === 'alpha') list = [...list].sort((a: Note, b: Note) => a.title.localeCompare(b.title));
     return list;
@@ -470,8 +481,43 @@ export default function NotesPage() {
 
   const note = isNewNote ? null : (notes.find((n: Note) => n.id === selectedId) ?? null);
 
-  const openNewNote = () => { setIsNewNote(true); setSelectedId(null); setNewTitle(''); };
-  const selectNote = (id: string) => { setSelectedId(id); setIsNewNote(false); };
+  // Lazily fetch full body when an API-backed note is selected and we haven't loaded it yet
+  const needsBody = note && note.material_id != null && note.course_id != null && !note.body;
+  const noteIdForFetch = needsBody ? note.id : null;
+  const courseIdForFetch = needsBody ? note.course_id : null;
+  const materialIdForFetch = needsBody ? note.material_id : null;
+  useEffect(() => {
+    if (noteIdForFetch == null || courseIdForFetch == null || materialIdForFetch == null) return;
+    let cancelled = false;
+    generateNotesForMaterial(courseIdForFetch, materialIdForFetch)
+      .then(resp => {
+        if (cancelled) return;
+        setNotes(prev =>
+          prev.map(n => (n.id === noteIdForFetch ? applyFullResponse(n, resp) : n)),
+        );
+        setSaveStatus('idle');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // Leave body empty; editor will show the empty state.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [noteIdForFetch, courseIdForFetch, materialIdForFetch]);
+
+  const openNewNote = useCallback(() => {
+    setIsNewNote(true);
+    setSelectedId(null);
+    setNewTitle('');
+    setSaveStatus('idle');
+  }, []);
+
+  const selectNote = useCallback((id: string) => {
+    setSelectedId(id);
+    setIsNewNote(false);
+    setSaveStatus('idle');
+  }, []);
 
   const saveNewNote = () => {
     const bodyEl = document.getElementById('notes-editor-body');
@@ -481,16 +527,27 @@ export default function NotesPage() {
     const id = Date.now().toString();
     const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     const newNote: Note = {
-      id, title,
-      classCode: '', classColor: '#023e8a', classBg: 'rgba(2,62,138,0.10)',
-      preview, body,
-      edited: 'just now', createdLabel: today,
-      summary: '', keyPoints: [],
+      id,
+      material_id: null,
+      course_id: null,
+      title,
+      classCode: '',
+      classColor: '#023e8a',
+      classBg: 'rgba(2,62,138,0.10)',
+      preview,
+      body,
+      edited: 'just now',
+      createdLabel: today,
+      summary: '',
+      keyPoints: [],
+      hasUserEdits: false,
+      updatedAt: new Date().toISOString(),
     };
     setNotes((prev: Note[]) => [newNote, ...prev]);
     setIsNewNote(false);
     setSelectedId(id);
     setNewTitle('');
+    setSaveStatus('idle');
   };
 
   const handleGenerate = async (courseId: number, materialId: number) => {
@@ -498,28 +555,42 @@ export default function NotesPage() {
     setGenerateError(null);
     try {
       const result = await generateNotesForMaterial(courseId, materialId);
-      const body = result.sections
-        .map(s => `<h2>${s.heading}</h2><p>${s.summary}</p><p><em>Key terms: ${s.key_terms.join(', ')}</em></p>`)
-        .join('\n');
+      const aiBody = sectionsToHtml(result.sections);
+      const body = result.user_content ?? aiBody;
       const id = `gen-${result.material_id}`;
+      const { color, bg } = colorForCourse(courseId);
       const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
       const generated: Note = {
-        id, title: result.material_title,
-        classCode: '', classColor: '#023e8a', classBg: 'rgba(2,62,138,0.10)',
-        preview: result.sections[0]?.summary?.slice(0, 180) ?? '',
-        body, edited: 'just now', createdLabel: today,
+        id,
+        material_id: result.material_id,
+        course_id: courseId,
+        title: result.material_title,
+        classCode: '',
+        classColor: color,
+        classBg: bg,
+        preview: previewFromHtml(body, result.sections[0]?.summary?.slice(0, 180) ?? ''),
+        body,
+        edited: 'just now',
+        createdLabel: today,
         linkedMaterial: result.material_title,
         summary: result.sections.map(s => s.summary).join(' '),
         keyPoints: result.key_concepts,
+        hasUserEdits: Boolean(result.user_content),
+        updatedAt: new Date().toISOString(),
       };
       setNotes((prev: Note[]) => {
         const idx = prev.findIndex((n: Note) => n.id === id);
-        if (idx >= 0) { const next = [...prev]; next[idx] = generated; return next; }
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = { ...prev[idx], ...generated };
+          return next;
+        }
         return [generated, ...prev];
       });
       setShowGenerateModal(false);
       setIsNewNote(false);
       setSelectedId(id);
+      setSaveStatus('idle');
     } catch {
       setGenerateError('Failed to generate notes. Make sure the material has been fully processed.');
     } finally {
@@ -527,10 +598,75 @@ export default function NotesPage() {
     }
   };
 
+  const handleSave = async () => {
+    if (!note || note.material_id == null) return;
+    const html = editorRef.current?.innerHTML ?? note.body;
+    setSaveStatus('saving');
+    try {
+      const resp = await saveNoteEdits(note.material_id, html);
+      const now = new Date().toISOString();
+      setNotes(prev =>
+        prev.map(n =>
+          n.id === note.id
+            ? {
+                ...applyFullResponse(n, resp),
+                edited: 'just now',
+                updatedAt: now,
+                hasUserEdits: true,
+              }
+            : n,
+        ),
+      );
+      setSaveStatus('saved');
+    } catch {
+      setSaveStatus('error');
+    }
+  };
+
+  const handleRegenerate = async () => {
+    if (!note || note.material_id == null) return;
+    if (!window.confirm('Discard your edits and restore the AI-generated notes?')) return;
+    setIsResetting(true);
+    try {
+      const resp = await resetNote(note.material_id);
+      const now = new Date().toISOString();
+      setNotes(prev =>
+        prev.map(n =>
+          n.id === note.id
+            ? {
+                ...applyFullResponse(n, resp),
+                edited: 'just now',
+                updatedAt: now,
+                hasUserEdits: false,
+              }
+            : n,
+        ),
+      );
+      setSaveStatus('idle');
+    } catch {
+      setSaveStatus('error');
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   const runCmd = (cmd: string, arg?: string) => {
     document.execCommand(cmd, false, arg);
     document.getElementById('notes-editor-body')?.focus();
   };
+
+  const handleEditorInput = () => {
+    if (!note || note.material_id == null) return;
+    setSaveStatus('dirty');
+  };
+
+  const statusBar = (() => {
+    if (saveStatus === 'dirty') return { text: 'Unsaved changes', cls: 'text-amber-600', dot: 'bg-amber-500' };
+    if (saveStatus === 'saving') return { text: 'Saving…', cls: 'text-gray-500', dot: 'bg-gray-400' };
+    if (saveStatus === 'error') return { text: 'Failed to save', cls: 'text-red-600', dot: 'bg-red-500' };
+    if (saveStatus === 'saved') return { text: 'Saved · just now', cls: 'text-green-600', dot: 'bg-green-600' };
+    return { text: note?.updatedAt ? `Saved · ${relativeLabel(note.updatedAt)}` : 'Saved', cls: 'text-green-600', dot: 'bg-green-600' };
+  })();
 
   return (
     <div className="min-h-screen text-gray-900 overflow-hidden" style={{ backgroundColor: '#f8f9fa', height: '100vh' }}>
@@ -543,7 +679,9 @@ export default function NotesPage() {
           <div className="flex items-center justify-between px-7 py-4 border-b border-gray-100 bg-white flex-shrink-0">
             <div>
               <h1 className="text-[22px] font-extrabold tracking-tight">Notes</h1>
-              <p className="text-[12px] text-gray-500 mt-0.5">{notes.length} notes · last synced 2 min ago</p>
+              <p className="text-[12px] text-gray-500 mt-0.5">
+                {isListLoading ? 'Loading notes…' : `${notes.length} note${notes.length === 1 ? '' : 's'}`}
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -594,8 +732,24 @@ export default function NotesPage() {
                 </div>
               </div>
               <div className="flex-1 overflow-y-auto p-2">
-                {visibleNotes.length === 0 ? (
-                  <p className="text-center text-xs text-gray-400 py-8">No notes match your filters</p>
+                {isListLoading ? (
+                  <div className="space-y-2 p-2">
+                    {[0, 1, 2].map(i => (
+                      <div key={i} className="h-16 rounded-xl bg-gray-100 animate-pulse" />
+                    ))}
+                  </div>
+                ) : listError ? (
+                  <p className="text-center text-xs text-red-500 py-8 px-3">{listError}</p>
+                ) : visibleNotes.length === 0 ? (
+                  <div className="text-center text-xs text-gray-400 py-8 px-3">
+                    <p className="mb-2">No notes yet</p>
+                    <button
+                      onClick={() => setShowGenerateModal(true)}
+                      className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#023e8a] hover:underline"
+                    >
+                      <IconSparkle /> Generate from a material
+                    </button>
+                  </div>
                 ) : (
                   visibleNotes.map(n => (
                     <NoteRow key={n.id} note={n} active={!isNewNote && selectedId === n.id} onSelect={() => selectNote(n.id)} />
@@ -647,12 +801,14 @@ export default function NotesPage() {
               ) : (
                 <>
                   <div className="flex items-center gap-3 flex-wrap px-7 py-3 border-b border-gray-100">
-                    <span
-                      className="h-7 px-2.5 rounded-full text-[11px] font-bold tracking-wider inline-flex items-center"
-                      style={{ background: note.classBg, color: note.classColor }}
-                    >
-                      {note.classCode}
-                    </span>
+                    {note.classCode && (
+                      <span
+                        className="h-7 px-2.5 rounded-full text-[11px] font-bold tracking-wider inline-flex items-center"
+                        style={{ background: note.classBg, color: note.classColor }}
+                      >
+                        {note.classCode}
+                      </span>
+                    )}
                     <span className="inline-flex items-center gap-1.5 text-[11.5px] text-gray-500 font-medium">
                       <IconCalendar /> Created {note.createdLabel}
                     </span>
@@ -665,6 +821,16 @@ export default function NotesPage() {
                       </>
                     )}
                     <div className="flex-1" />
+                    {note.material_id !== null && (
+                      <button
+                        type="button"
+                        onClick={handleSave}
+                        disabled={saveStatus === 'saving' || saveStatus === 'idle' || saveStatus === 'saved'}
+                        className="h-7 px-3 rounded-md bg-[#023e8a] hover:bg-[#03045E] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[11.5px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        {saveStatus === 'saving' ? 'Saving…' : 'Save'}
+                      </button>
+                    )}
                     <button className="h-7 px-2.5 rounded-md text-[11.5px] font-semibold text-gray-600 hover:bg-gray-100 inline-flex items-center gap-1.5">
                       <IconShare /> Share
                     </button>
@@ -682,18 +848,20 @@ export default function NotesPage() {
 
                   <div
                     id="notes-editor-body"
+                    ref={editorRef}
                     key={`body-${note.id}`}
                     contentEditable
                     suppressContentEditableWarning
+                    onInput={handleEditorInput}
                     dangerouslySetInnerHTML={{ __html: note.body }}
                     className="flex-1 overflow-y-auto px-7 py-6 outline-none text-[15px] leading-relaxed text-gray-800 [&_h2]:text-[22px] [&_h2]:font-bold [&_h2]:tracking-tight [&_h2]:mt-6 [&_h2]:mb-2.5 [&_h2]:text-gray-900 [&_h3]:text-[17px] [&_h3]:font-bold [&_h3]:tracking-tight [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-gray-900 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-3.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-3.5 [&_li]:my-1 [&_code]:bg-gray-100 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-[13.5px] [&_code]:text-[#023e8a] [&_code]:font-mono [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:px-4 [&_pre]:py-3.5 [&_pre]:rounded-xl [&_pre]:my-3.5 [&_pre]:overflow-x-auto [&_pre]:text-[13px] [&_pre]:font-mono [&_pre_code]:bg-transparent [&_pre_code]:text-inherit [&_pre_code]:px-0 [&_blockquote]:border-l-[3px] [&_blockquote]:border-[#023e8a] [&_blockquote]:pl-3.5 [&_blockquote]:my-3.5 [&_blockquote]:italic [&_blockquote]:text-gray-500 [&_strong]:font-bold [&_strong]:text-gray-900"
                   />
 
                   <div className="flex items-center justify-between px-7 py-2.5 border-t border-gray-100 bg-gray-50/40 text-[11.5px] text-gray-400 font-medium">
-                    <span className="inline-flex items-center gap-1.5 text-green-600">
-                      <span className="w-1.5 h-1.5 rounded-full bg-green-600" /> Saved · just now
+                    <span className={`inline-flex items-center gap-1.5 ${statusBar.cls}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${statusBar.dot}`} /> {statusBar.text}
                     </span>
-                    <span>Last edited {note.edited} · 482 words · 4 min read</span>
+                    <span>Last edited {note.edited}</span>
                   </div>
                 </>
               )}
@@ -705,6 +873,8 @@ export default function NotesPage() {
                 collapsed={aiCollapsed}
                 onToggle={() => setAiCollapsed(v => !v)}
                 onAskTutor={() => navigate('/ai-tutor', { state: { noteId: note.id, noteTitle: note.title } })}
+                onRegenerate={handleRegenerate}
+                isResetting={isResetting}
               />
             )}
           </div>
