@@ -20,13 +20,23 @@ class ContentService:
         material_type: MaterialType,
         file_size_bytes: int,
         user_id: int,
+        user_email: str,
     ) -> CourseMaterial:
         from services.storage_service import StorageService
+        from models.course import Course
+
+        course = self.db.get(Course, course_id)
+        if not course:
+            raise HTTPException(status_code=404, detail="Course not found")
+
+        course_name = course.name.replace(" ", "_")
+        sanitized_email = user_email.replace("@", "_")
+        storage_key = f"Users/{sanitized_email}/Courses/{course_name}/material/{filename}"
 
         storage = StorageService()
         file_url = storage.upload_file(
             file_bytes,
-            key=f"materials/{course_id}/{filename}",
+            key=storage_key,
             content_type=content_type,
         )
 
