@@ -402,55 +402,151 @@ export default function AITutorPage() {
       <div className="flex" style={{ height: 'calc(100vh - 64px)' }}>
         <AppSidebar selectedCourseId={selectedCourseId} onSelectCourse={setSelectedCourseId} />
 
-        <main className="flex-1 flex flex-col min-w-0">
-          <div className="flex items-center justify-between px-6 py-3 border-b border-gray-100 bg-white flex-shrink-0">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setIsSessionDrawerOpen((value) => !value)}
-                disabled={!currentCourse}
-                aria-label="Open chat history"
-                className="w-8 h-8 rounded-lg hover:bg-gray-50 text-gray-500 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <IconMenu />
-              </button>
-              <div
-                className="w-9 h-9 rounded-full flex items-center justify-center text-white flex-shrink-0"
-                style={{ background: 'linear-gradient(135deg, #006AA3, #03045E)' }}
-              >
-                <IconSparkle />
+        <main className="flex-1 flex min-w-0">
+          {currentCourse && (
+            <aside
+              className={`overflow-hidden bg-white shadow-sm flex flex-col flex-shrink-0 transition-[width,opacity] duration-300 ease-in-out ${
+                isSessionDrawerOpen
+                  ? 'w-80 max-w-[85vw] opacity-100 border-r border-gray-100'
+                  : 'w-0 opacity-0 pointer-events-none border-r-0'
+              }`}
+            >
+              <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-gray-900">Chat history</p>
+                  <p className="text-[11px] text-gray-500 truncate">
+                    {currentCourse.code} · {currentCourse.name}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsSessionDrawerOpen(false)}
+                  className="w-8 h-8 rounded-lg text-gray-500 hover:bg-gray-50 flex items-center justify-center"
+                  aria-label="Close chat history"
+                >
+                  ×
+                </button>
               </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-gray-900 truncate">
-                  {currentCourse ? `${currentCourse.name} Tutor` : 'AI Tutor'}
-                </p>
-                <p className="text-[11px] text-gray-400 truncate">
-                  {currentCourse ? `Grounded in your ${currentCourse.code} materials` : 'Select a class to begin'}
-                </p>
+              <div className="p-3 border-b border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => void startNewSession()}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#023e8a] px-3 py-2 text-sm font-semibold text-white hover:bg-[#023e8a]/90"
+                >
+                  <IconPlus /> New chat
+                </button>
               </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-gray-500 bg-gray-50 border border-gray-100 px-2.5 py-1 rounded-full flex items-center gap-1">
-                <IconChat /> {messages.length}
-              </span>
-              <button
-                onClick={() => void startNewSession()}
-                disabled={!currentCourse}
-                className="text-[11px] font-semibold text-gray-600 hover:text-gray-900 px-2.5 py-1 rounded-md hover:bg-gray-50 flex items-center gap-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <IconPlus /> New chat
-              </button>
-              <button
-                onClick={() => navigate('/dashboard')}
-                className="text-[11px] font-semibold text-gray-600 hover:text-gray-900 px-2.5 py-1 rounded-md hover:bg-gray-50 flex items-center gap-1 transition-colors"
-              >
-                ← Back
-              </button>
-            </div>
-          </div>
+              <div className="flex-1 overflow-auto p-3 space-y-2">
+                {sessionSummaries.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-gray-200 p-4 text-sm text-gray-500">
+                    No saved chats yet for this class.
+                  </div>
+                ) : (
+                  sessionSummaries.map((session) => {
+                    const isActive = session.id === selectedSessionId;
+                    return (
+                      <div
+                        key={session.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => void openSession(session.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            void openSession(session.id);
+                          }
+                        }}
+                        className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                          isActive
+                            ? 'border-[#023e8a] bg-[#023e8a]/[0.04]'
+                            : 'border-gray-100 bg-white hover:border-gray-200 hover:bg-gray-50'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-gray-900 truncate">{session.title}</p>
+                            <p className="text-[11px] text-gray-500 capitalize">
+                              {session.style} · {session.message_count} messages
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <span className="text-[11px] text-gray-400">
+                              {new Date(session.last_message_at).toLocaleDateString(undefined, {
+                                month: 'short',
+                                day: 'numeric',
+                              })}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void removeSession(session.id);
+                              }}
+                              disabled={deletingSessionId === session.id}
+                              className="rounded-md px-2 py-1 text-[11px] font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
+                              aria-label={`Delete ${session.title}`}
+                            >
+                              {deletingSessionId === session.id ? 'Deleting...' : 'Delete'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </aside>
+          )}
 
-          <div className="flex-1 overflow-auto px-8 py-8">
-            <div className="max-w-3xl mx-auto pb-6">
+          <div className="flex-1 flex flex-col min-w-0">
+            <div className="flex items-center justify-between px-6 py-3 border-b border-gray-100 bg-white flex-shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setIsSessionDrawerOpen((value) => !value)}
+                  disabled={!currentCourse}
+                  aria-label="Open chat history"
+                  className="w-8 h-8 rounded-lg hover:bg-gray-50 text-gray-500 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <IconMenu />
+                </button>
+                <div
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-white flex-shrink-0"
+                  style={{ background: 'linear-gradient(135deg, #006AA3, #03045E)' }}
+                >
+                  <IconSparkle />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-gray-900 truncate">
+                    {currentCourse ? `${currentCourse.name} Tutor` : 'AI Tutor'}
+                  </p>
+                  <p className="text-[11px] text-gray-400 truncate">
+                    {currentCourse ? `Grounded in your ${currentCourse.code} materials` : 'Select a class to begin'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold text-gray-500 bg-gray-50 border border-gray-100 px-2.5 py-1 rounded-full flex items-center gap-1">
+                  <IconChat /> {messages.length}
+                </span>
+                <button
+                  onClick={() => void startNewSession()}
+                  disabled={!currentCourse}
+                  className="text-[11px] font-semibold text-gray-600 hover:text-gray-900 px-2.5 py-1 rounded-md hover:bg-gray-50 flex items-center gap-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <IconPlus /> New chat
+                </button>
+                <button
+                  onClick={() => navigate('/dashboard')}
+                  className="text-[11px] font-semibold text-gray-600 hover:text-gray-900 px-2.5 py-1 rounded-md hover:bg-gray-50 flex items-center gap-1 transition-colors"
+                >
+                  ← Back
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-auto px-8 py-8">
+              <div className="max-w-3xl mx-auto pb-6">
               {introVisible ? (
                 <>
                   <div className="flex items-center justify-center gap-2 mb-5">
@@ -573,11 +669,11 @@ export default function AITutorPage() {
                   <div ref={chatEndRef} />
                 </div>
               )}
+              </div>
             </div>
-          </div>
 
-          <div className="border-t border-gray-100 bg-white px-6 py-4 flex-shrink-0">
-            <div className="max-w-3xl mx-auto">
+            <div className="border-t border-gray-100 bg-white px-6 py-4 flex-shrink-0">
+              <div className="max-w-3xl mx-auto">
               {pendingAttachment && pendingAttachmentLabel && (
                 <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs text-gray-700">
                   <IconFile />
@@ -653,107 +749,11 @@ export default function AITutorPage() {
                 Answers are grounded in your uploaded materials and current class context.
               </p>
               {error && <p className="text-xs text-red-500 text-center mt-2">{error}</p>}
+              </div>
             </div>
           </div>
         </main>
       </div>
-
-      {isSessionDrawerOpen && currentCourse && (
-        <div className="fixed inset-0 z-40">
-          <button
-            type="button"
-            aria-label="Close chat history"
-            className="absolute inset-0 bg-black/20"
-            onClick={() => setIsSessionDrawerOpen(false)}
-          />
-          <aside className="absolute left-0 top-[64px] bottom-0 w-80 max-w-[85vw] bg-white border-r border-gray-100 shadow-2xl flex flex-col">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-gray-900">Chat history</p>
-                <p className="text-[11px] text-gray-500 truncate">
-                  {currentCourse.code} · {currentCourse.name}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSessionDrawerOpen(false)}
-                className="w-8 h-8 rounded-lg text-gray-500 hover:bg-gray-50 flex items-center justify-center"
-                aria-label="Close chat history"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-3 border-b border-gray-100">
-              <button
-                type="button"
-                onClick={() => void startNewSession()}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#023e8a] px-3 py-2 text-sm font-semibold text-white hover:bg-[#023e8a]/90"
-              >
-                <IconPlus /> New chat
-              </button>
-            </div>
-            <div className="flex-1 overflow-auto p-3 space-y-2">
-              {sessionSummaries.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-gray-200 p-4 text-sm text-gray-500">
-                  No saved chats yet for this class.
-                </div>
-              ) : (
-                sessionSummaries.map((session) => {
-                  const isActive = session.id === selectedSessionId;
-                  return (
-                    <div
-                      key={session.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => void openSession(session.id)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          void openSession(session.id);
-                        }
-                      }}
-                      className={`w-full rounded-xl border p-3 text-left transition-colors ${
-                        isActive
-                          ? 'border-[#023e8a] bg-[#023e8a]/[0.04]'
-                          : 'border-gray-100 bg-white hover:border-gray-200 hover:bg-gray-50'
-                      }`}
-                    >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-gray-900 truncate">{session.title}</p>
-                            <p className="text-[11px] text-gray-500 capitalize">
-                              {session.style} · {session.message_count} messages
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            <span className="text-[11px] text-gray-400">
-                              {new Date(session.last_message_at).toLocaleDateString(undefined, {
-                                month: 'short',
-                                day: 'numeric',
-                              })}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                void removeSession(session.id);
-                              }}
-                              disabled={deletingSessionId === session.id}
-                              className="rounded-md px-2 py-1 text-[11px] font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
-                              aria-label={`Delete ${session.title}`}
-                            >
-                              {deletingSessionId === session.id ? 'Deleting...' : 'Delete'}
-                            </button>
-                          </div>
-                        </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </aside>
-        </div>
-      )}
     </div>
   );
 }
