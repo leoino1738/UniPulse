@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 class AIQuestion(BaseModel):
     question_text: str
-    question_type: Literal["multiple_choice", "short_answer"]
+    question_type: Literal["multiple_choice", "short_answer", "essay"]
     difficulty: Literal["easy", "medium", "hard"]
     options: List[str] = []
     correct_answer: str

@@ -143,13 +143,18 @@ function ActiveSession({
 
   const q = questions[idx];
   const isMC = q.question_type === 'multiple_choice' && Array.isArray(q.options) && q.options.length > 0;
+  const isEssay = q.question_type === 'essay';
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const wordCount = answer.trim() === '' ? 0 : answer.trim().split(/\s+/).length;
   const progress = ((idx + 1) / questions.length) * 100;
-  const wordStatus =
-    wordCount > 60 ? { txt: 'Trim it down', cls: 'text-amber-700' } :
-    wordCount > 0  ? { txt: 'On track',     cls: 'text-green-600' } :
-                     { txt: 'Keep it brief', cls: 'text-gray-400' };
+  const wordStatus = isEssay
+    ? wordCount > 350 ? { txt: 'Getting long', cls: 'text-amber-700' } :
+      wordCount >= 100 ? { txt: 'Good length',  cls: 'text-green-600' } :
+      wordCount > 0   ? { txt: 'Keep writing',  cls: 'text-sky-600' } :
+                        { txt: 'Aim for 150–300 words', cls: 'text-gray-400' }
+    : wordCount > 60 ? { txt: 'Trim it down', cls: 'text-amber-700' } :
+      wordCount > 0  ? { txt: 'On track',     cls: 'text-green-600' } :
+                       { txt: 'Keep it brief', cls: 'text-gray-400' };
 
   async function handleSubmit() {
     const submitAnswer = isMC ? (selectedOption ?? '') : answer;
@@ -225,8 +230,8 @@ function ActiveSession({
             </span>
             <span className="text-[12px] text-gray-500 font-medium">Question {idx + 1} of {questions.length}</span>
           </div>
-          <span className={`inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full ${isMC ? 'bg-purple-100 text-purple-700' : 'bg-sky-100 text-sky-700'}`}>
-            {isMC ? 'Multiple choice' : 'Short answer'}
+          <span className={`inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full ${isMC ? 'bg-purple-100 text-purple-700' : isEssay ? 'bg-violet-100 text-violet-700' : 'bg-sky-100 text-sky-700'}`}>
+            {isMC ? 'Multiple choice' : isEssay ? 'Long answer' : 'Short answer'}
           </span>
         </div>
 
@@ -245,14 +250,16 @@ function ActiveSession({
               </div>
             ) : (
               <>
-                <p className="text-[10.5px] font-bold uppercase tracking-widest text-gray-400 mb-3">Suggested length · 1–3 sentences</p>
+                <p className="text-[10.5px] font-bold uppercase tracking-widest text-gray-400 mb-3">
+                  {isEssay ? 'Suggested length · 150–300 words' : 'Suggested length · 1–3 sentences'}
+                </p>
                 <div className="border border-gray-200 rounded-xl overflow-hidden bg-white">
                   <textarea
                     value={answer}
                     onChange={e => setAnswer(e.target.value)}
-                    placeholder="Type your answer here. The AI Tutor will score it and give specific feedback…"
+                    placeholder={isEssay ? 'Write a detailed response covering all key points. The AI Tutor will score and give structured feedback…' : 'Type your answer here. The AI Tutor will score it and give specific feedback…'}
                     className="w-full px-4 py-3 outline-none resize-none text-sm leading-relaxed text-gray-900"
-                    style={{ minHeight: 100 }}
+                    style={{ minHeight: isEssay ? 200 : 100 }}
                   />
                   <div className="flex items-center px-4 py-2 border-t border-gray-100 bg-gray-50/60">
                     <div className="flex items-center gap-3 text-[11px] font-semibold text-gray-500">
