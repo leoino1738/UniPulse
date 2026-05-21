@@ -1,10 +1,13 @@
 import logging
 
 from fastapi import HTTPException
-from sqlmodel import Session
+from sqlmodel import Session, select
 
+from models.content import CourseMaterial
 from models.question import GeneratedQuestion, QuestionType, UserAttempt
 from schemas.question_schemas import (
+    AttemptHistoryItem,
+    AttemptHistoryResponse,
     AttemptRequest,
     QuestionFilterParams,
     QuestionGenerationRequest,
@@ -97,3 +100,46 @@ class QuestionService:
             limit=f.limit,
             offset=f.offset,
         )
+
+    def list_attempts_by_course(
+        self,
+        course_id: int,
+        user_id: int,
+    ) -> AttemptHistoryResponse:
+        """Return the current user's attempts on questions from the given course."""
+        rows = self.db.exec(
+            select(UserAttempt, GeneratedQuestion, CourseMaterial)
+            .join(
+                GeneratedQuestion,
+                GeneratedQuestion.id == UserAttempt.question_id,
+            )
+            .join(
+                CourseMaterial,
+                CourseMaterial.id == GeneratedQuestion.source_material_id,
+                isouter=True,
+            )
+            .where(
+                UserAttempt.user_id == user_id,
+                GeneratedQuestion.course_id == course_id,
+            )
+            .order_by(UserAttempt.created_at.desc())
+        ).all()
+
+        items: list[AttemptHistoryItem] = []
+        for attempt, question, material in rows:
+            items.append(
+                AttemptHistoryItem(
+                    attempt_id=attempt.id,
+                    question_id=question.id,
+                    question_text=question.question_text,
+                    question_type=question.question_type,
+                    answer_text=attempt.answer_text,
+                    correct_answer=question.correct_answer,
+                    score=attempt.score,
+                    feedback=attempt.feedback,
+                    source_material_title=material.title if material else None,
+                    created_at=attempt.created_at,
+                )
+            )
+
+        return AttemptHistoryResponse(attempts=items, count=len(items))
