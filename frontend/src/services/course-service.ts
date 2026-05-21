@@ -274,3 +274,36 @@ export async function updateGoal(id: number, data: { done?: boolean; text?: stri
 export async function deleteGoal(id: number): Promise<void> {
   await api.delete(`/api/goals/${id}`);
 }
+
+export interface Topic {
+  id: number;
+  material_id: number;
+  title: string;
+  start_time: number;
+  end_time: number;
+  summary: string | null;
+}
+
+export interface TranscriptSegment {
+  index: number;
+  start_time: number;
+  end_time: number;
+  text: string;
+}
+
+export interface TranscriptData {
+  transcript_id: number;
+  content: string;
+  language: string;
+  segments: TranscriptSegment[];
+}
+
+export async function getMaterialTopics(materialId: number): Promise<Topic[]> {
+  const res = await api.get(`/api/content/${materialId}/topics`);
+  return res.data;
+}
+
+export async function getMaterialTranscript(materialId: number): Promise<TranscriptData> {
+  const res = await api.get(`/api/content/${materialId}/transcript`);
+  return res.data;
+}

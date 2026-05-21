@@ -37,7 +37,7 @@ def process_material(material_id: int) -> None:
             if is_audio:
                 _set_stage(db, material, "Downloading audio file...")
                 from services.content_pipeline.audio_transcriber import transcribe
-                _set_stage(db, material, "Transcribing with Whisper...")
+                _set_stage(db, material, "Transcribing audio...")
                 transcript = transcribe(material.file_url, material.id, db)
                 material.extracted_text = transcript.content
                 db.commit()

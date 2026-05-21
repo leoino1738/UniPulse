@@ -6,13 +6,14 @@ import AppSidebar from '../components/AppSidebar';
 import FileUpload from '../components/FileUpload';
 import { useCourses } from '../hooks/useCourses';
 import { Course, CourseMaterial, getCourseMaterials } from '../services/course-service';
+import LectureTimeline from '../components/LectureTimeline';
 
 const CLASS_COLORS = ['#023e8a', '#0099B8', '#7C3AED', '#D97706', '#059669', '#DC2626', '#64748b'];
 
 const FILE_TYPE_META: Record<string, { ext: string; module: string; tintBg: string; tintText: string }> = {
-  pdf:               { ext: 'PDF',  module: 'Lecture',    tintBg: '#DCEAF7', tintText: '#023e8a' },
+  pdf:               { ext: 'PDF',  module: 'PDF',        tintBg: '#DCEAF7', tintText: '#023e8a' },
   slides:            { ext: 'PPTX', module: 'Slides',     tintBg: '#EDE4FE', tintText: '#7C3AED' },
-  lecture_recording: { ext: 'MP4',  module: 'Lecture',    tintBg: '#DCEAF7', tintText: '#023e8a' },
+  lecture_recording: { ext: 'MP4',  module: 'Recording',  tintBg: '#EDE4FE', tintText: '#7C3AED' },
   tutorial:          { ext: 'PDF',  module: 'Tutorial',   tintBg: '#DBF2F7', tintText: '#0099B8' },
   worksheet:         { ext: 'DOCX', module: 'Assignment', tintBg: '#FCE9CB', tintText: '#D97706' },
 };
@@ -106,15 +107,40 @@ function ContinueCard({ material, course, colorIndex }: { material: CourseMateri
   );
 }
 
+// ─── Timeline Modal ──────────────────────────────────────────────────────────
+
+function TimelineModal({ material, onClose }: { material: CourseMaterial; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-end md:items-center justify-center p-4"
+      onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="bg-[#f8f9fa] rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-gray-100">
+          <div>
+            <p className="text-[10px] font-semibold tracking-widest text-gray-400 uppercase">Lecture timeline</p>
+            <h2 className="text-base font-bold text-gray-900 truncate max-w-sm">{material.title}</h2>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 rounded-lg bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+        <div className="overflow-y-auto flex-1 p-5">
+          <LectureTimeline materialId={material.id} materialTitle={material.title} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── File row card ────────────────────────────────────────────────────────────
 
 function FileCard({
-  material, selected, onToggle, selectMode,
+  material, selected, onToggle, selectMode, onViewTimeline,
 }: {
   material: CourseMaterial;
   selected: boolean;
   onToggle: (id: number) => void;
   selectMode: boolean;
+  onViewTimeline?: (material: CourseMaterial) => void;
 }) {
   const meta = getMeta(material.file_type);
   const isProcessing = material.processing_status === 'processing' || material.processing_status === 'pending';
@@ -145,8 +171,7 @@ function FileCard({
       {/* File type chip */}
       <div className="relative z-10 flex flex-col items-center justify-center w-12 h-14 rounded-lg flex-shrink-0"
         style={{ background: meta.tintBg }}>
-        <span className="text-[9px] font-extrabold tracking-wider" style={{ color: meta.tintText }}>{meta.ext}</span>
-        <span className="text-[10px] font-semibold mt-0.5" style={{ color: meta.tintText }}>{meta.module.slice(0, 3)}</span>
+        <span className="text-[11px] font-extrabold tracking-wider" style={{ color: meta.tintText }}>{meta.ext}</span>
       </div>
 
       {/* Title */}
@@ -180,6 +205,13 @@ function FileCard({
         <button className="text-[11px] font-semibold text-[#023e8a] hover:bg-[#023e8a]/5 px-2 py-1.5 rounded-md inline-flex items-center gap-1">
           <IconPlay /> Open
         </button>
+        {material.file_type === 'lecture_recording' && material.processing_status === 'completed' && onViewTimeline && (
+          <button onClick={() => onViewTimeline(material)}
+            className="text-[11px] font-semibold text-[#7C3AED] hover:bg-[#7C3AED]/5 px-2 py-1.5 rounded-md inline-flex items-center gap-1">
+            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+            Timeline
+          </button>
+        )}
         <button className="text-[11px] font-semibold text-gray-600 hover:bg-gray-50 px-2 py-1.5 rounded-md inline-flex items-center gap-1">
           <IconFolder /> Move
         </button>
@@ -211,7 +243,7 @@ function FilterChip({ label, active, onClick, count }: { label: string; active: 
 // ─── Course section ───────────────────────────────────────────────────────────
 
 function CourseSection({
-  course, materials, colorIndex, defaultOpen, selected, onToggleSelect,
+  course, materials, colorIndex, defaultOpen, selected, onToggleSelect, onViewTimeline,
 }: {
   course: Course;
   materials: CourseMaterial[];
@@ -219,6 +251,7 @@ function CourseSection({
   defaultOpen: boolean;
   selected: Set<number>;
   onToggleSelect: (id: number) => void;
+  onViewTimeline?: (material: CourseMaterial) => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [moduleFilter, setModuleFilter] = useState('All');
@@ -266,7 +299,7 @@ function CourseSection({
           ) : (
             <div className="space-y-1.5">
               {filtered.map(m => (
-                <FileCard key={m.id} material={m} selected={selected.has(m.id)} onToggle={onToggleSelect} selectMode={selected.size > 0} />
+                <FileCard key={m.id} material={m} selected={selected.has(m.id)} onToggle={onToggleSelect} selectMode={selected.size > 0} onViewTimeline={onViewTimeline} />
               ))}
             </div>
           )}
@@ -376,6 +409,7 @@ export default function LibraryPage() {
   const [allMaterials, setAllMaterials] = useState<Record<number, CourseMaterial[]>>({});
   const [materialsLoading, setMaterialsLoading] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [timelineMaterial, setTimelineMaterial] = useState<CourseMaterial | null>(null);
   const [sort, setSort] = useState('Recently uploaded');
   const [sortOpen, setSortOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -542,6 +576,7 @@ export default function LibraryPage() {
                     defaultOpen={i < 2}
                     selected={selected}
                     onToggleSelect={onToggleSelect}
+                    onViewTimeline={setTimelineMaterial}
                   />
                 );
               })}
@@ -559,6 +594,9 @@ export default function LibraryPage() {
           onClose={() => setShowUploadModal(false)}
           onUploadComplete={refreshMaterials}
         />
+      )}
+      {timelineMaterial && (
+        <TimelineModal material={timelineMaterial} onClose={() => setTimelineMaterial(null)} />
       )}
     </div>
   );

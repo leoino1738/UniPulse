@@ -94,3 +94,47 @@ async def get_summary(
     db: Annotated[Session, Depends(get_session)],
 ):
     return ContentService(db).get_summary(material_id)
+
+
+@router.get("/{material_id}/topics")
+async def get_topics(
+    material_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    from models.content import Topic
+    from sqlmodel import select
+    topics = db.exec(
+        select(Topic).where(Topic.material_id == material_id).order_by(Topic.start_time)
+    ).all()
+    return topics
+
+
+@router.get("/{material_id}/transcript")
+async def get_transcript(
+    material_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    from models.content import Transcript, TranscriptSegment
+    from sqlmodel import select
+    transcript = db.exec(
+        select(Transcript).where(Transcript.material_id == material_id)
+    ).first()
+    if not transcript:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Transcript not found")
+    segments = db.exec(
+        select(TranscriptSegment)
+        .where(TranscriptSegment.transcript_id == transcript.id)
+        .order_by(TranscriptSegment.index)
+    ).all()
+    return {
+        "transcript_id": transcript.id,
+        "content": transcript.content,
+        "language": transcript.language,
+        "segments": [
+            {"index": s.index, "start_time": s.start_time, "end_time": s.end_time, "text": s.text}
+            for s in segments
+        ]
+    }
