@@ -125,6 +125,24 @@ export interface AttemptResponse {
   explanation: string | null;
 }
 
+export interface AttemptHistoryItem {
+  attempt_id: number;
+  question_id: number;
+  question_text: string;
+  question_type: string;
+  answer_text: string;
+  correct_answer: string | null;
+  score: number | null;
+  feedback: string | null;
+  source_material_title: string | null;
+  created_at: string;
+}
+
+export interface AttemptHistoryResponse {
+  attempts: AttemptHistoryItem[];
+  count: number;
+}
+
 export interface FeedbackCriterion {
   criterion: string;
   score: number;
@@ -204,6 +222,11 @@ export async function listQuestions(courseId: number): Promise<GenerateQuestions
 export async function submitAttempt(data: AttemptRequest): Promise<AttemptResponse> {
   const res = await api.post('/api/study/questions/attempt', data);
   return res.data;
+}
+
+export async function getAttemptHistory(courseId: number): Promise<AttemptHistoryItem[]> {
+  const res = await api.get<AttemptHistoryResponse>(`/api/study/questions/attempts/${courseId}`);
+  return res.data.attempts;
 }
 
 export async function submitForMarking(data: {

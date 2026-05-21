@@ -4,10 +4,12 @@ import AppTopBar from '../components/AppTopBar';
 import { useCourses } from '../hooks/useCourses';
 import {
   generateQuestions,
+  getAttemptHistory,
   getCourseMaterials,
   submitAttempt,
 } from '../services/course-service';
 import type {
+  AttemptHistoryItem,
   AttemptResponse,
   Course,
   CourseMaterial,
@@ -33,14 +35,42 @@ interface PracticeSet {
   questions: GeneratedQuestion[];
 }
 
-interface PastSet { score: number; title: string; classCode: string; format: Exclude<Format, 'mix'>; date: string; }
-const PAST_SETS: PastSet[] = [
-  { score: 90, title: 'BFS vs DFS — when to use which', classCode: 'COMP2123', format: 'short', date: 'May 5' },
-  { score: 84, title: 'Discuss elasticity in everyday goods', classCode: 'ECON1001', format: 'long', date: 'May 3' },
-  { score: 72, title: 'Counterexamples in propositional logic', classCode: 'PHIL1012', format: 'short', date: 'Apr 30' },
-  { score: 65, title: 'Hypothesis testing walkthrough', classCode: 'STAT2011', format: 'long', date: 'Apr 27' },
-  { score: 51, title: 'Recursion: write a base case', classCode: 'COMP2123', format: 'short', date: 'Apr 24' },
-];
+interface PastSet {
+  attemptId: number;
+  score: number;
+  title: string;
+  classCode: string;
+  format: Exclude<Format, 'mix'>;
+  date: string;
+}
+
+function truncate(text: string, max: number): string {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max - 1).trimEnd()}…`;
+}
+
+function formatAttemptDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function attemptToPastSet(
+  attempt: AttemptHistoryItem,
+  courseCode: string,
+): PastSet {
+  const scorePct = Math.round(((attempt.score ?? 0) as number) * 100);
+  const format: Exclude<Format, 'mix'> =
+    attempt.question_type === 'essay' ? 'long' : 'short';
+  return {
+    attemptId: attempt.attempt_id,
+    score: scorePct,
+    title: truncate(attempt.question_text, 60),
+    classCode: courseCode,
+    format,
+    date: formatAttemptDate(attempt.created_at),
+  };
+}
 
 const IconPlus = () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>;
 const IconChevronDown = () => <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>;
@@ -294,35 +324,100 @@ function ActiveSession({
   );
 }
 
-function PastSets() {
+function PastSets({ courses, refreshKey }: { courses: Course[]; refreshKey: number }) {
+  const [pastSets, setPastSets] = useState<PastSet[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (courses.length === 0) {
+      setPastSets([]);
+      return;
+    }
+    let cancelled = false;
+    setIsLoading(true);
+    setError(null);
+
+    Promise.all(
+      courses.map(c =>
+        getAttemptHistory(c.id)
+          .then(attempts => ({ course: c, attempts }))
+          .catch(() => ({ course: c, attempts: [] as AttemptHistoryItem[] })),
+      ),
+    )
+      .then(results => {
+        if (cancelled) return;
+        const merged = results.flatMap(({ course, attempts }) =>
+          attempts.map(a => attemptToPastSet(a, course.code)),
+        );
+        merged.sort((a, b) => b.attemptId - a.attemptId);
+        setPastSets(merged.slice(0, 8));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setError('Failed to load past attempts.');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [courses, refreshKey]);
+
   return (
     <section className="rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-[15px] font-bold text-gray-900">Past practice sets</h3>
         <a className="text-[11.5px] font-semibold text-[#023e8a] hover:underline cursor-pointer">View all →</a>
       </div>
-      <div className="space-y-2.5">
-        {PAST_SETS.map((p, i) => {
-          const tone = p.score >= 80 ? { bg: 'bg-green-50', fg: 'text-green-700' } : p.score >= 60 ? { bg: 'bg-amber-50', fg: 'text-amber-700' } : { bg: 'bg-red-50', fg: 'text-red-700' };
-          return (
-            <div key={i} className="flex items-center gap-3">
-              <div className={`w-12 h-12 rounded-lg flex flex-col items-center justify-center flex-shrink-0 ${tone.bg} ${tone.fg}`}>
-                <span className="text-sm font-extrabold leading-none">{p.score}%</span>
-                <span className="text-[8px] font-bold tracking-wider mt-0.5 opacity-80">SCORE</span>
+      {isLoading ? (
+        <div className="space-y-2.5">
+          {[0, 1, 2].map(i => (
+            <div key={i} className="h-12 rounded-lg bg-gray-100 animate-pulse" />
+          ))}
+        </div>
+      ) : error ? (
+        <p className="text-[12px] text-red-500">{error}</p>
+      ) : pastSets.length === 0 ? (
+        <p className="text-[12px] text-gray-400">
+          No attempts yet — submit an answer to start building your history.
+        </p>
+      ) : (
+        <div className="space-y-2.5">
+          {pastSets.map(p => {
+            const tone =
+              p.score >= 80
+                ? { bg: 'bg-green-50', fg: 'text-green-700' }
+                : p.score >= 60
+                  ? { bg: 'bg-amber-50', fg: 'text-amber-700' }
+                  : { bg: 'bg-red-50', fg: 'text-red-700' };
+            return (
+              <div key={p.attemptId} className="flex items-center gap-3">
+                <div className={`w-12 h-12 rounded-lg flex flex-col items-center justify-center flex-shrink-0 ${tone.bg} ${tone.fg}`}>
+                  <span className="text-sm font-extrabold leading-none">{p.score}%</span>
+                  <span className="text-[8px] font-bold tracking-wider mt-0.5 opacity-80">SCORE</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[13.5px] font-semibold text-gray-900 truncate">{p.title}</p>
+                  <p className="text-[11px] text-gray-500 inline-flex items-center gap-1.5 mt-0.5">
+                    {p.classCode && <span className="font-semibold text-gray-600">{p.classCode}</span>}
+                    <FormatPill format={p.format} size="sm" />
+                    {p.date && <span>· {p.date}</span>}
+                  </p>
+                </div>
+                <button
+                  title="Retake"
+                  className="w-8 h-8 rounded-lg border border-gray-200 hover:border-[#023e8a] hover:text-[#023e8a] text-gray-500 flex items-center justify-center flex-shrink-0 transition-colors"
+                >
+                  <IconRetry />
+                </button>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[13.5px] font-semibold text-gray-900 truncate">{p.title}</p>
-                <p className="text-[11px] text-gray-500 inline-flex items-center gap-1.5 mt-0.5">
-                  <span className="font-semibold text-gray-600">{p.classCode}</span>
-                  <FormatPill format={p.format} size="sm" />
-                  <span>· {p.date}</span>
-                </p>
-              </div>
-              <button title="Retake" className="w-8 h-8 rounded-lg border border-gray-200 hover:border-[#023e8a] hover:text-[#023e8a] text-gray-500 flex items-center justify-center flex-shrink-0 transition-colors"><IconRetry /></button>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
@@ -677,7 +772,7 @@ export default function PracticeQuestionsPage() {
                   onFinish={handleFinish}
                 />
               </div>
-              <PastSets />
+              <PastSets courses={courses} refreshKey={sessionKey + finalScore} />
             </div>
           )}
 
