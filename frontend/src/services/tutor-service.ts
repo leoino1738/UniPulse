@@ -86,3 +86,7 @@ export async function createTutorSession(data: TutorCreateSessionRequest): Promi
   const res = await api.post('/api/tutor/sessions', data);
   return res.data;
 }
+
+export async function deleteTutorSession(sessionId: number): Promise<void> {
+  await api.delete(`/api/tutor/sessions/${sessionId}`);
+}

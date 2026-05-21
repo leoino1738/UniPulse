@@ -52,3 +52,13 @@ async def tutor_session_create(
     db: Annotated[Session, Depends(get_session)],
 ):
     return TutorService(db, current_user.id).create_session(request)
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+async def tutor_session_delete(
+    session_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    TutorService(db, current_user.id).delete_session(session_id)
+    return None

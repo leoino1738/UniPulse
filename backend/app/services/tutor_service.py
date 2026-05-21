@@ -69,6 +69,16 @@ class TutorService:
         )
         return self._session_detail(session, course)
 
+    def delete_session(self, session_id: int) -> None:
+        session = self._get_session(session_id)
+        messages = self.db.exec(
+            select(TutorChatMessage).where(TutorChatMessage.session_id == session.id)
+        ).all()
+        for message in messages:
+            self.db.delete(message)
+        self.db.delete(session)
+        self.db.commit()
+
     def chat(self, request: TutorChatRequest) -> TutorChatResponse:
         course = self._get_course(request.course_id)
         session = self._resolve_session(course, request)

@@ -6,11 +6,13 @@ import { useCourses } from '../hooks/useCourses';
 import {
   chatWithTutor,
   createTutorSession,
+  deleteTutorSession,
   getTutorSession,
   listTutorSessions,
   type TutorStyle,
   type TutorMessage as TutorChatMessage,
   type TutorSource,
+  type TutorSessionSummary,
 } from '../services/tutor-service';
 
 type ChatMessage = {
@@ -64,9 +66,12 @@ export default function AITutorPage() {
   const [activeStyle, setActiveStyle] = useState<TutorStyle>('helpful');
   const [inputValue, setInputValue] = useState(incomingPrompt);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [sessionSummaries, setSessionSummaries] = useState<TutorSessionSummary[]>([]);
   const [suggestedPrompts, setSuggestedPrompts] = useState(DEFAULT_PROMPTS.map((p) => p.prompt));
   const [isSending, setIsSending] = useState(false);
   const [isLoadingSession, setIsLoadingSession] = useState(false);
+  const [isSessionDrawerOpen, setIsSessionDrawerOpen] = useState(false);
+  const [deletingSessionId, setDeletingSessionId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -89,8 +94,11 @@ export default function AITutorPage() {
     if (!currentCourse) {
       setMessages([]);
       setSelectedSessionId(null);
+      setSessionSummaries([]);
       setError(null);
       setSuggestedPrompts(DEFAULT_PROMPTS.map((p) => p.prompt));
+      setIsSessionDrawerOpen(false);
+      setDeletingSessionId(null);
       return;
     }
 
@@ -106,6 +114,7 @@ export default function AITutorPage() {
       try {
         const sessions = await listTutorSessions(courseId);
         if (cancelled) return;
+        setSessionSummaries(sessions);
         if (!sessions.length) {
           setMessages([]);
           setSelectedSessionId(null);
@@ -145,6 +154,68 @@ export default function AITutorPage() {
     };
   }, [currentCourse?.id]);
 
+  async function refreshSessionSummaries(courseId: number) {
+    const sessions = await listTutorSessions(courseId);
+    setSessionSummaries(sessions);
+    return sessions;
+  }
+
+  async function openSession(sessionId: number) {
+    if (!currentCourse || isLoadingSession) return;
+
+    setIsLoadingSession(true);
+    setError(null);
+    try {
+      const session = await getTutorSession(sessionId);
+      setSelectedSessionId(session.id);
+      setMessages(
+        session.messages.map((message) => ({
+          role: message.role,
+          content: message.content,
+          sources: message.sources,
+        })),
+      );
+      setActiveStyle(session.style);
+      setInputValue('');
+      setIsSessionDrawerOpen(false);
+      await refreshSessionSummaries(currentCourse.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load tutor session.');
+    } finally {
+      setIsLoadingSession(false);
+    }
+  }
+
+  async function removeSession(sessionId: number) {
+    if (!currentCourse || deletingSessionId === sessionId) return;
+
+    const confirmed = window.confirm('Delete this chat session? This cannot be undone.');
+    if (!confirmed) return;
+
+    setDeletingSessionId(sessionId);
+    setError(null);
+    try {
+      await deleteTutorSession(sessionId);
+      const sessions = await refreshSessionSummaries(currentCourse.id);
+      if (selectedSessionId === sessionId) {
+        const nextSession = sessions.find((session) => session.id !== sessionId);
+        if (nextSession) {
+          await openSession(nextSession.id);
+        } else {
+          setSelectedSessionId(null);
+          setMessages([]);
+          setInputValue('');
+          setSuggestedPrompts(DEFAULT_PROMPTS.map((p) => p.prompt));
+          setActiveStyle('helpful');
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete tutor session.');
+    } finally {
+      setDeletingSessionId(null);
+    }
+  }
+
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
@@ -174,6 +245,7 @@ export default function AITutorPage() {
       });
 
       setSelectedSessionId(response.session_id);
+      void refreshSessionSummaries(currentCourse.id);
       setMessages((prev) => [
         ...prev,
         {
@@ -207,6 +279,8 @@ export default function AITutorPage() {
       setMessages([]);
       setInputValue('');
       setSuggestedPrompts(DEFAULT_PROMPTS.map((p) => p.prompt));
+      void refreshSessionSummaries(currentCourse.id);
+      setIsSessionDrawerOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create a new tutor session.');
     }
@@ -224,7 +298,13 @@ export default function AITutorPage() {
         <main className="flex-1 flex flex-col min-w-0">
           <div className="flex items-center justify-between px-6 py-3 border-b border-gray-100 bg-white flex-shrink-0">
             <div className="flex items-center gap-3 min-w-0">
-              <button className="w-8 h-8 rounded-lg hover:bg-gray-50 text-gray-500 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={() => setIsSessionDrawerOpen((value) => !value)}
+                disabled={!currentCourse}
+                aria-label="Open chat history"
+                className="w-8 h-8 rounded-lg hover:bg-gray-50 text-gray-500 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+              >
                 <IconMenu />
               </button>
               <div
@@ -440,6 +520,103 @@ export default function AITutorPage() {
           </div>
         </main>
       </div>
+
+      {isSessionDrawerOpen && currentCourse && (
+        <div className="fixed inset-0 z-40">
+          <button
+            type="button"
+            aria-label="Close chat history"
+            className="absolute inset-0 bg-black/20"
+            onClick={() => setIsSessionDrawerOpen(false)}
+          />
+          <aside className="absolute left-0 top-[64px] bottom-0 w-80 max-w-[85vw] bg-white border-r border-gray-100 shadow-2xl flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-gray-900">Chat history</p>
+                <p className="text-[11px] text-gray-500 truncate">
+                  {currentCourse.code} · {currentCourse.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsSessionDrawerOpen(false)}
+                className="w-8 h-8 rounded-lg text-gray-500 hover:bg-gray-50 flex items-center justify-center"
+                aria-label="Close chat history"
+              >
+                ×
+              </button>
+            </div>
+            <div className="p-3 border-b border-gray-100">
+              <button
+                type="button"
+                onClick={() => void startNewSession()}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#023e8a] px-3 py-2 text-sm font-semibold text-white hover:bg-[#023e8a]/90"
+              >
+                <IconPlus /> New chat
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto p-3 space-y-2">
+              {sessionSummaries.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-gray-200 p-4 text-sm text-gray-500">
+                  No saved chats yet for this class.
+                </div>
+              ) : (
+                sessionSummaries.map((session) => {
+                  const isActive = session.id === selectedSessionId;
+                  return (
+                    <div
+                      key={session.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => void openSession(session.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          void openSession(session.id);
+                        }
+                      }}
+                      className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                        isActive
+                          ? 'border-[#023e8a] bg-[#023e8a]/[0.04]'
+                          : 'border-gray-100 bg-white hover:border-gray-200 hover:bg-gray-50'
+                      }`}
+                    >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-gray-900 truncate">{session.title}</p>
+                            <p className="text-[11px] text-gray-500 capitalize">
+                              {session.style} · {session.message_count} messages
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <span className="text-[11px] text-gray-400">
+                              {new Date(session.last_message_at).toLocaleDateString(undefined, {
+                                month: 'short',
+                                day: 'numeric',
+                              })}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void removeSession(session.id);
+                              }}
+                              disabled={deletingSessionId === session.id}
+                              className="rounded-md px-2 py-1 text-[11px] font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
+                              aria-label={`Delete ${session.title}`}
+                            >
+                              {deletingSessionId === session.id ? 'Deleting...' : 'Delete'}
+                            </button>
+                          </div>
+                        </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

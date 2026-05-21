@@ -86,3 +86,28 @@ def test_tutor_chat_persists_and_reloads_session(client, db_session):
     assert len(messages) == 4
     sessions_in_db = db_session.exec(select(TutorChatSession)).all()
     assert len(sessions_in_db) == 1
+
+
+def test_tutor_session_delete_removes_session_and_messages(client, db_session):
+    _auth(client)
+    course_id = _create_course(client)
+
+    first = client.post(
+        "/api/tutor/chat",
+        json={
+            "course_id": course_id,
+            "message": "Explain recursion.",
+            "style": "helpful",
+            "history": [],
+        },
+    )
+
+    session_id = first.json()["session_id"]
+    delete = client.delete(f"/api/tutor/sessions/{session_id}")
+
+    assert delete.status_code == 204
+    assert db_session.exec(select(TutorChatSession)).all() == []
+    assert db_session.exec(select(TutorChatMessage)).all() == []
+
+    missing = client.get(f"/api/tutor/sessions/{session_id}")
+    assert missing.status_code == 404
