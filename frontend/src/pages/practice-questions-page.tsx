@@ -160,16 +160,41 @@ function ActiveSession({
     const submitAnswer = isMC ? (selectedOption ?? '') : answer;
     if (!submitAnswer.trim() || isSubmitting) return;
     setIsSubmitting(true);
+
+    if (isMC) {
+      const answerLetter = submitAnswer.trim().charAt(0).toUpperCase();
+      const correctLetter = q.correct_answer.trim().charAt(0).toUpperCase();
+      const isCorrect = answerLetter === correctLetter;
+      const localFeedback: AttemptResponse = {
+        id: 0,
+        score: isCorrect ? 1.0 : 0.0,
+        feedback: isCorrect ? 'Correct!' : `Incorrect. The correct answer is ${q.correct_answer}.`,
+        correct_answer: q.correct_answer,
+        explanation: q.explanation ?? null,
+      };
+      setFeedback(localFeedback);
+      setScores(prev => [...prev, isCorrect ? 1.0 : 0.0]);
+      setSubmitted(true);
+      setIsSubmitting(false);
+      submitAttempt({ question_id: q.id, answer_text: submitAnswer }).catch(() => {});
+      return;
+    }
+
     try {
       const result = await submitAttempt({ question_id: q.id, answer_text: submitAnswer });
       setFeedback(result);
       setScores(prev => [...prev, result.score ?? 0]);
-      setSubmitted(true);
     } catch {
-      setSubmitted(true);
-    } finally {
-      setIsSubmitting(false);
+      setFeedback({
+        id: 0,
+        score: null,
+        feedback: null,
+        correct_answer: q.correct_answer,
+        explanation: q.explanation ?? null,
+      });
     }
+    setSubmitted(true);
+    setIsSubmitting(false);
   }
 
   function handleNext() {
@@ -203,14 +228,14 @@ function ActiveSession({
     (feedback?.score ?? 0) >= 0.5 ? 'bg-amber-100 text-amber-700' :
                                      'bg-red-100 text-red-700';
 
-  function getOptionStyle(opt: string) {
+  function getOptionStyle(opt: string, optIdx: number) {
     if (!submitted) {
       return selectedOption === opt
         ? 'border-[#023e8a] bg-[#023e8a]/5 text-[#023e8a]'
         : 'border-gray-200 bg-white text-gray-800 hover:border-[#023e8a]/40';
     }
-    const isCorrect = feedback?.correct_answer?.trim().toLowerCase() === opt.trim().toLowerCase()
-      || feedback?.correct_answer?.includes(opt);
+    const optLetter = String.fromCharCode(65 + optIdx);
+    const isCorrect = feedback?.correct_answer?.trim().toUpperCase() === optLetter;
     const wasSelected = selectedOption === opt;
     if (isCorrect) return 'border-green-500 bg-green-50 text-green-800';
     if (wasSelected && !isCorrect) return 'border-red-400 bg-red-50 text-red-700';
@@ -243,8 +268,8 @@ function ActiveSession({
               <div className="space-y-2.5 mb-5">
                 {q.options!.map((opt, i) => (
                   <button key={i} onClick={() => setSelectedOption(opt)}
-                    className={`w-full text-left px-4 py-3 rounded-xl border-2 text-sm font-medium transition-all ${getOptionStyle(opt)}`}>
-                    <span className="font-bold mr-2">{String.fromCharCode(65 + i)}.</span>{opt}
+                    className={`w-full text-left px-4 py-3 rounded-xl border-2 text-sm font-medium transition-all ${getOptionStyle(opt, i)}`}>
+                    <span className="font-bold mr-2">{String.fromCharCode(65 + i)}.</span>{opt.replace(/^[A-D]\.\s*/, '')}
                   </button>
                 ))}
               </div>
@@ -288,17 +313,21 @@ function ActiveSession({
           <>
             {isMC && (
               <div className="space-y-2.5 mb-4">
-                {q.options!.map((opt, i) => (
-                  <div key={i} className={`w-full px-4 py-3 rounded-xl border-2 text-sm font-medium ${getOptionStyle(opt)}`}>
-                    <span className="font-bold mr-2">{String.fromCharCode(65 + i)}.</span>{opt}
-                    {feedback?.correct_answer?.trim().toLowerCase() === opt.trim().toLowerCase() && (
-                      <span className="ml-2 text-[11px] font-bold text-green-600">✓ Correct</span>
-                    )}
-                    {selectedOption === opt && feedback?.correct_answer?.trim().toLowerCase() !== opt.trim().toLowerCase() && (
-                      <span className="ml-2 text-[11px] font-bold text-red-500">✗ Your answer</span>
-                    )}
-                  </div>
-                ))}
+                {q.options!.map((opt, i) => {
+                  const optLetter = String.fromCharCode(65 + i);
+                  const correctLetter = feedback?.correct_answer?.trim().toUpperCase() ?? '';
+                  return (
+                    <div key={i} className={`w-full px-4 py-3 rounded-xl border-2 text-sm font-medium ${getOptionStyle(opt, i)}`}>
+                      <span className="font-bold mr-2">{optLetter}.</span>{opt.replace(/^[A-D]\.\s*/, '')}
+                      {correctLetter === optLetter && (
+                        <span className="ml-2 text-[11px] font-bold text-green-600">✓ Correct</span>
+                      )}
+                      {selectedOption === opt && correctLetter !== optLetter && (
+                        <span className="ml-2 text-[11px] font-bold text-red-500">✗ Your answer</span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
             {feedback && (
