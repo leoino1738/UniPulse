@@ -76,6 +76,8 @@ class Summary(SQLModel, table=True):
     material_id: int = Field(foreign_key="course_materials.id", unique=True)
     content: str
     key_concepts: Optional[str] = None  # JSON list
+    user_content: Optional[str] = None  # user-edited HTML; overrides content if set
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class Chunk(SQLModel, table=True):

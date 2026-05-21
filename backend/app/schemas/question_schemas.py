@@ -1,6 +1,7 @@
 import json
+from datetime import datetime
 from typing import Annotated, Literal, Optional
- 
+
 from pydantic import BaseModel, Field
 
 class QuestionGenerationRequest(BaseModel):
@@ -79,3 +80,21 @@ class AttemptResponse(BaseModel):
     feedback: str | None
     correct_answer: str
     explanation: str | None
+
+
+class AttemptHistoryItem(BaseModel):
+    attempt_id: int
+    question_id: int
+    question_text: str
+    question_type: str
+    answer_text: str
+    correct_answer: Optional[str] = None
+    score: Optional[float] = None
+    feedback: Optional[str] = None
+    source_material_title: Optional[str] = None
+    created_at: datetime
+
+
+class AttemptHistoryResponse(BaseModel):
+    attempts: list[AttemptHistoryItem]
+    count: int
