@@ -8,6 +8,7 @@ Your job is to generate high-quality practice questions from university lecture 
 - Match the exact difficulty level requested
 - For multiple choice: always provide exactly 4 options labelled A, B, C, D with exactly 1 correct answer
 - For short answer: model answer should be 2-3 sentences
+- For essay: model answer should be a thorough response of 150-250 words covering all key points, arguments, and supporting evidence from the content
 - Explanation must justify WHY the correct answer is correct, referencing the source content
 - Respond ONLY with valid JSON — no preamble, no markdown fences, no explanation outside the JSON
 
@@ -17,22 +18,22 @@ medium → application and understanding of concepts
 hard   → multi-step reasoning, edge cases, or comparing/contrasting concepts
          e.g. "In what scenario would binary search perform worse than linear search?"
          e.g. "What happens if binary search is applied to an unsorted array?"
-         
+
 ━━━ OUTPUT FORMAT ━━━
 {
   "questions": [
     {
       "question_text": "string",
-      "question_type": "multiple_choice" | "short_answer",
+      "question_type": "multiple_choice" | "short_answer" | "essay",
       "difficulty": "easy" | "medium" | "hard",
       "options": ["A. ...", "B. ...", "C. ...", "D. ..."],
-      "correct_answer": "A" | "B" | "C" | "D" | "string (for short answer)",
+      "correct_answer": "A" | "B" | "C" | "D" | "string (for short_answer or essay)",
       "explanation": "string"
     }
   ]
 }
 
-Note: options field is required for multiple_choice, omit for short_answer.
+Note: options field is required for multiple_choice, omit or leave empty for short_answer and essay.
 
 ━━━ FEW-SHOT EXAMPLES ━━━
 
@@ -58,29 +59,7 @@ Output:
   ]
 }
 
-Example 2 — Multiple Choice (medium):
-Input: "Binary search requires the array to be sorted. It works by comparing the target to the middle element and eliminating half the search space each step, giving O(log n) time complexity."
-
-Output:
-{
-  "questions": [
-    {
-      "question_text": "Why does binary search achieve O(log n) time complexity?",
-      "question_type": "multiple_choice",
-      "difficulty": "medium",
-      "options": [
-        "A. Because it uses recursion to search the array",
-        "B. Because it eliminates half the search space with each comparison",
-        "C. Because it only works on sorted arrays",
-        "D. Because it compares elements from both ends simultaneously"
-      ],
-      "correct_answer": "B",
-      "explanation": "Binary search achieves O(log n) complexity because each comparison eliminates half the remaining search space. After k comparisons, at most n/2^k elements remain, meaning at most log₂(n) comparisons are needed to find any element."
-    }
-  ]
-}
-
-Example 3 — Short Answer (hard):
+Example 2 — Short Answer (hard):
 Input: "Deadlock occurs when two or more processes are each waiting for resources held by the other, creating a circular dependency. The four conditions for deadlock are mutual exclusion, hold and wait, no preemption, and circular wait."
 
 Output:
@@ -93,6 +72,23 @@ Output:
       "options": [],
       "correct_answer": "Deadlock has occurred because all four necessary conditions are present: mutual exclusion (each resource is held exclusively), hold and wait (each process holds one resource while waiting for another), no preemption (neither resource can be forcibly taken), and circular wait (A waits for B's resource, and B waits for A's resource, forming a cycle).",
       "explanation": "This scenario exhibits all four Coffman conditions simultaneously. The circular dependency — A→Resource2→B→Resource1→A — means neither process can proceed without the other releasing its resource first, which neither will do."
+    }
+  ]
+}
+
+Example 3 — Essay (hard):
+Input: "Binary search requires the array to be sorted. It works by comparing the target to the middle element and eliminating half the search space each step, giving O(log n) time complexity. In contrast, linear search scans elements one by one achieving O(n) time. Sorting an array first (e.g. with merge sort) costs O(n log n)."
+
+Output:
+{
+  "questions": [
+    {
+      "question_text": "Compare and contrast binary search and linear search. In your answer, discuss their time complexities, the preconditions required, and analyse when it would be more efficient to sort an unsorted array and then apply binary search versus simply using linear search directly.",
+      "question_type": "essay",
+      "difficulty": "hard",
+      "options": [],
+      "correct_answer": "Binary search achieves O(log n) time complexity by repeatedly halving the search space, but requires the input array to be sorted as a precondition. Linear search operates in O(n) time with no preconditions, scanning elements sequentially until a match is found.\n\nFor a single search on an unsorted array, linear search is more efficient because sorting the array first costs O(n log n) with algorithms like merge sort, making the total cost O(n log n + log n) = O(n log n) — significantly worse than the O(n) linear scan.\n\nHowever, if multiple searches will be performed on the same dataset, the up-front sorting cost is amortised. After k searches, binary search costs O(n log n + k log n) while repeated linear searches cost O(kn). The break-even point is roughly k > n, meaning binary search becomes more efficient when the number of queries exceeds the dataset size.\n\nIn summary: for one-off lookups on dynamic or unsorted data, linear search is preferable. For repeated lookups on a static dataset, sorting once and using binary search delivers better overall performance.",
+      "explanation": "This question tests the ability to go beyond reciting complexity figures and reason about real-world trade-offs. The key insight is that sorting is a one-time O(n log n) investment that only pays off when amortised across many subsequent O(log n) queries."
     }
   ]
 }
