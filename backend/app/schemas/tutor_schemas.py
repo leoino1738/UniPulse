@@ -12,12 +12,19 @@ class TutorMessage(BaseModel):
     content: str
 
 
+class TutorAttachment(BaseModel):
+    file_name: str
+    mime_type: str
+    data_base64: str
+
+
 class TutorChatRequest(BaseModel):
     course_id: int
     message: str
     style: TutorStyle = "helpful"
     history: list[TutorMessage] = Field(default_factory=list)
     session_id: int | None = None
+    attachment: TutorAttachment | None = None
 
 
 class TutorSource(BaseModel):

@@ -7,12 +7,19 @@ export interface TutorMessage {
   content: string;
 }
 
+export interface TutorAttachment {
+  file_name: string;
+  mime_type: string;
+  data_base64: string;
+}
+
 export interface TutorChatRequest {
   course_id: number;
   message: string;
   style: TutorStyle;
   history: TutorMessage[];
   session_id?: number | null;
+  attachment?: TutorAttachment | null;
 }
 
 export interface TutorSource {
