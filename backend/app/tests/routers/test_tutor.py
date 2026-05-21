@@ -1,0 +1,88 @@
+from sqlmodel import select
+
+from models.tutor import TutorChatMessage, TutorChatSession
+
+
+def _auth(client) -> None:
+    resp = client.post(
+        "/api/auth/register",
+        json={
+            "email": "tutor@uni.edu.au",
+            "password": "securepassword",
+            "name": "Tutor Student",
+            "university": "UNSW",
+        },
+    )
+    client.cookies.set("access_token", resp.cookies["access_token"])
+
+
+def _create_course(client) -> int:
+    resp = client.post(
+        "/api/courses/",
+        json={
+            "name": "Algorithms and Analysis",
+            "code": "COMP123",
+            "university": "UNSW",
+            "semester": "2026-T1",
+        },
+    )
+    return resp.json()["id"]
+
+
+def test_tutor_chat_persists_and_reloads_session(client, db_session):
+    _auth(client)
+    course_id = _create_course(client)
+
+    first = client.post(
+        "/api/tutor/chat",
+        json={
+            "course_id": course_id,
+            "message": "Can you explain binary search?",
+            "style": "helpful",
+            "history": [],
+        },
+    )
+
+    assert first.status_code == 200
+    first_payload = first.json()
+    assert first_payload["used_course_context"] is False
+    assert first_payload["session_id"] is not None
+
+    sessions = client.get("/api/tutor/sessions", params={"course_id": course_id})
+    assert sessions.status_code == 200
+    sessions_payload = sessions.json()
+    assert len(sessions_payload) == 1
+    assert sessions_payload[0]["message_count"] == 2
+
+    detail = client.get(f"/api/tutor/sessions/{first_payload['session_id']}")
+    assert detail.status_code == 200
+    detail_payload = detail.json()
+    assert len(detail_payload["messages"]) == 2
+    assert detail_payload["messages"][0]["role"] == "user"
+    assert detail_payload["messages"][1]["role"] == "assistant"
+
+    second = client.post(
+        "/api/tutor/chat",
+        json={
+            "course_id": course_id,
+            "message": "What about insertion sort?",
+            "style": "helpful",
+            "session_id": first_payload["session_id"],
+            "history": [],
+        },
+    )
+
+    assert second.status_code == 200
+    second_payload = second.json()
+    assert second_payload["session_id"] == first_payload["session_id"]
+
+    sessions_after = client.get("/api/tutor/sessions", params={"course_id": course_id})
+    assert sessions_after.status_code == 200
+    assert sessions_after.json()[0]["message_count"] == 4
+
+    messages = db_session.exec(
+        select(TutorChatMessage).where(TutorChatMessage.session_id == first_payload["session_id"])
+    ).all()
+    assert len(messages) == 4
+    sessions_in_db = db_session.exec(select(TutorChatSession)).all()
+    assert len(sessions_in_db) == 1

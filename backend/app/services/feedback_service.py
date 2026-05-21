@@ -4,6 +4,10 @@ from fastapi import HTTPException, UploadFile
 from sqlmodel import Session, select
 from models.submission import AssignmentFeedback, AssignmentSubmission, FeedbackCriteriaScore, FeedbackCriterion
 from services.ai.feedback_generator import generate_feedback
+from services.document_structure import (
+    extract_submission_structure_from_text,
+    extract_submission_text_and_structure,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -35,9 +39,12 @@ class FeedbackService:
         self.db = db
 
     async def submit(self, course_id, title, file, text_content, user_id, rubric=None):
+        document_structure = None
         if file and file.filename:
             file_bytes = await file.read()
-            text_content = extract_text_from_file(file_bytes, file.filename)
+            text_content, document_structure = extract_submission_text_and_structure(file_bytes, file.filename)
+        elif text_content:
+            document_structure = extract_submission_structure_from_text(text_content)
 
         if not text_content:
             raise HTTPException(status_code=400, detail="Provide either a file or text content.")
@@ -51,15 +58,20 @@ class FeedbackService:
         self.db.refresh(submission)
 
         try:
-            ai_result = generate_feedback(text_content, title, rubric=rubric)
+            ai_result = generate_feedback(
+                text_content,
+                title,
+                rubric=rubric,
+                document_structure=document_structure,
+            )
 
             feedback = AssignmentFeedback(
                 submission_id=submission.id,
                 overall_score=ai_result.overall_score,
                 overall_comments=ai_result.overall_comments,
-                strengths=ai_result.strengths,
-                improvements=ai_result.improvements,
-                next_steps=ai_result.next_steps,
+                strengths=getattr(ai_result, "strengths", []) or [],
+                improvements=getattr(ai_result, "improvements", []) or [],
+                next_steps=getattr(ai_result, "next_steps", []) or [],
             )
             self.db.add(feedback)
             self.db.commit()
@@ -86,6 +98,7 @@ class FeedbackService:
                 "strengths": feedback.strengths or [],
                 "improvements": feedback.improvements or [],
                 "next_steps": feedback.next_steps or [],
+                "document_structure": document_structure,
                 "criteria": [
                     {"criterion": s.criterion, "score": s.score, "comments": s.comments, "suggestions": s.suggestions}
                     for s in self.db.exec(select(FeedbackCriteriaScore).where(FeedbackCriteriaScore.feedback_id == feedback.id)).all()

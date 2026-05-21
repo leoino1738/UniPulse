@@ -3,7 +3,15 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import AppSidebar from '../components/AppSidebar';
 import AppTopBar from '../components/AppTopBar';
 import { useCourses } from '../hooks/useCourses';
-import { chatWithTutor, type TutorStyle, type TutorMessage as TutorChatMessage, type TutorSource } from '../services/tutor-service';
+import {
+  chatWithTutor,
+  createTutorSession,
+  getTutorSession,
+  listTutorSessions,
+  type TutorStyle,
+  type TutorMessage as TutorChatMessage,
+  type TutorSource,
+} from '../services/tutor-service';
 
 type ChatMessage = {
   role: 'user' | 'assistant';
@@ -52,14 +60,20 @@ export default function AITutorPage() {
   const incomingCourseId = (location.state as { courseId?: number } | null)?.courseId ?? null;
 
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(incomingCourseId);
+  const [selectedSessionId, setSelectedSessionId] = useState<number | null>(null);
   const [activeStyle, setActiveStyle] = useState<TutorStyle>('helpful');
   const [inputValue, setInputValue] = useState(incomingPrompt);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [suggestedPrompts, setSuggestedPrompts] = useState(DEFAULT_PROMPTS.map((p) => p.prompt));
   const [isSending, setIsSending] = useState(false);
+  const [isLoadingSession, setIsLoadingSession] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const currentCourse = useMemo(
+    () => courses.find((course) => course.id === selectedCourseId) ?? null,
+    [courses, selectedCourseId],
+  );
 
   useEffect(() => {
     if (!selectedCourseId && courses.length > 0) {
@@ -72,17 +86,72 @@ export default function AITutorPage() {
   }, [incomingPrompt]);
 
   useEffect(() => {
+    if (!currentCourse) {
+      setMessages([]);
+      setSelectedSessionId(null);
+      setError(null);
+      setSuggestedPrompts(DEFAULT_PROMPTS.map((p) => p.prompt));
+      return;
+    }
+
+    const courseId = currentCourse.id;
+    let cancelled = false;
+    async function loadLatestSession() {
+      setIsLoadingSession(true);
+      setMessages([]);
+      setSelectedSessionId(null);
+      setError(null);
+      setActiveStyle('helpful');
+      setSuggestedPrompts(DEFAULT_PROMPTS.map((p) => p.prompt));
+      try {
+        const sessions = await listTutorSessions(courseId);
+        if (cancelled) return;
+        if (!sessions.length) {
+          setMessages([]);
+          setSelectedSessionId(null);
+          setError(null);
+          return;
+        }
+
+        const latest = sessions[0];
+        const session = await getTutorSession(latest.id);
+        if (cancelled) return;
+
+        setSelectedSessionId(session.id);
+        setMessages(
+          session.messages.map((message) => ({
+            role: message.role,
+            content: message.content,
+            sources: message.sources,
+          })),
+        );
+        setActiveStyle(session.style);
+        setInputValue('');
+        setError(null);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed to load tutor sessions.');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingSession(false);
+        }
+      }
+    }
+
+    void loadLatestSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentCourse?.id]);
+
+  useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const currentCourse = useMemo(
-    () => courses.find((course) => course.id === selectedCourseId) ?? null,
-    [courses, selectedCourseId],
-  );
-
   async function sendMessage(promptOverride?: string) {
     const message = (promptOverride ?? inputValue).trim();
-    if (!message || !currentCourse || isSending) return;
+    if (!message || !currentCourse || isSending || isLoadingSession) return;
 
     const nextUserMessage: ChatMessage = { role: 'user', content: message };
     const nextMessages = [...messages, nextUserMessage];
@@ -101,8 +170,10 @@ export default function AITutorPage() {
         message,
         style: activeStyle,
         history,
+        session_id: selectedSessionId,
       });
 
+      setSelectedSessionId(response.session_id);
       setMessages((prev) => [
         ...prev,
         {
@@ -120,6 +191,24 @@ export default function AITutorPage() {
       setInputValue(message);
     } finally {
       setIsSending(false);
+    }
+  }
+
+  async function startNewSession() {
+    if (!currentCourse) return;
+
+    setError(null);
+    try {
+      const session = await createTutorSession({
+        course_id: currentCourse.id,
+        style: activeStyle,
+      });
+      setSelectedSessionId(session.id);
+      setMessages([]);
+      setInputValue('');
+      setSuggestedPrompts(DEFAULT_PROMPTS.map((p) => p.prompt));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create a new tutor session.');
     }
   }
 
@@ -157,6 +246,13 @@ export default function AITutorPage() {
               <span className="text-[11px] font-semibold text-gray-500 bg-gray-50 border border-gray-100 px-2.5 py-1 rounded-full flex items-center gap-1">
                 <IconChat /> {messages.length}
               </span>
+              <button
+                onClick={() => void startNewSession()}
+                disabled={!currentCourse}
+                className="text-[11px] font-semibold text-gray-600 hover:text-gray-900 px-2.5 py-1 rounded-md hover:bg-gray-50 flex items-center gap-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <IconPlus /> New chat
+              </button>
               <button
                 onClick={() => navigate('/dashboard')}
                 className="text-[11px] font-semibold text-gray-600 hover:text-gray-900 px-2.5 py-1 rounded-md hover:bg-gray-50 flex items-center gap-1 transition-colors"

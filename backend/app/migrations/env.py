@@ -21,6 +21,7 @@ from models.content import CourseMaterial, Transcript, Summary
 from models.enrollment import Enrollment
 from models.question import GeneratedQuestion, UserAttempt
 from models.submission import AssignmentSubmission, AssignmentFeedback, FeedbackCriteriaScore
+from models.tutor import TutorChatMessage, TutorChatSession
 from models.password_reset_token import PasswordResetToken
 from models.email_verification_token import EmailVerificationToken
 

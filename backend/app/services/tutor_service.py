@@ -1,13 +1,26 @@
+import json
 import re
 from collections import Counter
+from datetime import datetime, timezone
 
 from fastapi import HTTPException
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlmodel import Session, select
 
 from models.course import Course
 from models.content import Chunk, CourseMaterial, ProcessingStatus, Summary
-from schemas.tutor_schemas import TutorChatRequest, TutorChatResponse, TutorSource
+from models.tutor import TutorChatMessage, TutorChatSession
+from schemas.tutor_schemas import (
+    TutorChatRequest,
+    TutorChatResponse,
+    TutorCreateSessionRequest,
+    TutorSessionDetail,
+    TutorSessionMessage,
+    TutorSessionSummary,
+    TutorSource,
+    TutorMessage,
+)
 from services.ai.ai_config import MODELS
 from services.ai.base_ai_service import call_ai, load_prompt
 
@@ -30,20 +43,59 @@ class TutorService:
         self.db = db
         self.user_id = user_id
 
+    def list_sessions(self, course_id: int) -> list[TutorSessionSummary]:
+        course = self._get_course(course_id)
+        sessions = self.db.exec(
+            select(TutorChatSession)
+            .where(
+                TutorChatSession.user_id == self.user_id,
+                TutorChatSession.course_id == course.id,
+            )
+            .order_by(TutorChatSession.last_message_at.desc(), TutorChatSession.id.desc())
+        ).all()
+        return [self._session_summary(session, course) for session in sessions]
+
+    def get_session(self, session_id: int) -> TutorSessionDetail:
+        session = self._get_session(session_id)
+        course = self._get_course(session.course_id)
+        return self._session_detail(session, course)
+
+    def create_session(self, request: TutorCreateSessionRequest) -> TutorSessionDetail:
+        course = self._get_course(request.course_id)
+        session = self._create_session(
+            course_id=course.id,
+            title=request.title or self._default_session_title(course.code),
+            style=request.style,
+        )
+        return self._session_detail(session, course)
+
     def chat(self, request: TutorChatRequest) -> TutorChatResponse:
         course = self._get_course(request.course_id)
-        materials = self._collect_materials(request.course_id, request.message, request.history)
+        session = self._resolve_session(course, request)
+        session_history = self._load_session_history(session.id)
+        prompt_history = session_history if session_history else request.history
+        materials = self._collect_materials(request.course_id, request.message, prompt_history)
 
         if not materials:
+            answer = (
+                f"I do not have any processed materials for {course.code} yet. "
+                "Upload slides, PDFs, or lecture recordings first, then I can answer from your course content."
+            )
+            self._store_exchange(
+                session=session,
+                user_message=request.message,
+                assistant_message=answer,
+                sources=[],
+                style=request.style,
+            )
             return TutorChatResponse(
+                session_id=session.id,
+                session_title=session.title,
                 course_id=course.id,
                 course_code=course.code,
                 course_name=course.name,
                 style=request.style,
-                answer=(
-                    f"I do not have any processed materials for {course.code} yet. "
-                    "Upload slides, PDFs, or lecture recordings first, then I can answer from your course content."
-                ),
+                answer=answer,
                 sources=[],
                 suggested_prompts=[
                     "Upload lecture slides or notes",
@@ -53,7 +105,7 @@ class TutorService:
                 used_course_context=False,
             )
 
-        context_text = self._build_context_text(course, request, materials)
+        context_text = self._build_context_text(course, request, materials, prompt_history)
         result = call_ai(
             system_prompt=load_prompt("tutor_system.txt"),
             user_prompt=context_text,
@@ -62,21 +114,32 @@ class TutorService:
             max_tokens_key="summary",
         )
 
+        sources = [
+            TutorSource(
+                material_id=item["material"].id,
+                title=item["material"].title,
+                file_type=item["material"].type.value,
+                excerpt=item["excerpt"],
+            )
+            for item in materials
+        ]
+        self._store_exchange(
+            session=session,
+            user_message=request.message,
+            assistant_message=result.answer.strip(),
+            sources=sources,
+            style=request.style,
+        )
+
         return TutorChatResponse(
+            session_id=session.id,
+            session_title=session.title,
             course_id=course.id,
             course_code=course.code,
             course_name=course.name,
             style=request.style,
             answer=result.answer.strip(),
-            sources=[
-                TutorSource(
-                    material_id=item["material"].id,
-                    title=item["material"].title,
-                    file_type=item["material"].type.value,
-                    excerpt=item["excerpt"],
-                )
-                for item in materials
-            ],
+            sources=sources,
             suggested_prompts=result.suggested_prompts[:3],
             used_course_context=True,
         )
@@ -86,6 +149,155 @@ class TutorService:
         if not course or course.owner_id != self.user_id:
             raise HTTPException(status_code=404, detail="Course not found")
         return course
+
+    def _get_session(self, session_id: int) -> TutorChatSession:
+        session = self.db.get(TutorChatSession, session_id)
+        if not session or session.user_id != self.user_id:
+            raise HTTPException(status_code=404, detail="Tutor session not found")
+        return session
+
+    def _create_session(self, course_id: int, title: str, style: str) -> TutorChatSession:
+        session = TutorChatSession(
+            user_id=self.user_id,
+            course_id=course_id,
+            title=title,
+            style=style,
+        )
+        self.db.add(session)
+        self.db.commit()
+        self.db.refresh(session)
+        return session
+
+    def _resolve_session(self, course: Course, request: TutorChatRequest) -> TutorChatSession:
+        if request.session_id is not None:
+            session = self._get_session(request.session_id)
+            if session.course_id != course.id:
+                raise HTTPException(status_code=404, detail="Tutor session not found")
+            return session
+
+        latest_session = self.db.exec(
+            select(TutorChatSession)
+            .where(
+                TutorChatSession.user_id == self.user_id,
+                TutorChatSession.course_id == course.id,
+            )
+            .order_by(TutorChatSession.last_message_at.desc(), TutorChatSession.id.desc())
+        ).first()
+        if latest_session:
+            return latest_session
+
+        return self._create_session(
+            course_id=course.id,
+            title=self._default_session_title(course.code),
+            style=request.style,
+        )
+
+    def _default_session_title(self, course_code: str) -> str:
+        return f"{course_code} chat"
+
+    def _session_summary(self, session: TutorChatSession, course: Course) -> TutorSessionSummary:
+        return TutorSessionSummary(
+            id=session.id,
+            course_id=course.id,
+            course_code=course.code,
+            course_name=course.name,
+            title=session.title,
+            style=session.style if session.style in {"helpful", "direct", "genz", "socratic"} else "helpful",
+            created_at=session.created_at,
+            updated_at=session.updated_at,
+            last_message_at=session.last_message_at,
+            message_count=self._message_count(session.id),
+        )
+
+    def _session_detail(self, session: TutorChatSession, course: Course) -> TutorSessionDetail:
+        messages = self._load_session_messages(session.id)
+        summary = self._session_summary(session, course)
+        return TutorSessionDetail(
+            **summary.model_dump(),
+            messages=[
+                TutorSessionMessage(
+                    role=message.role,  # type: ignore[arg-type]
+                    content=message.content,
+                    sources=self._decode_sources(message.sources_json),
+                    created_at=message.created_at,
+                )
+                for message in messages
+            ],
+        )
+
+    def _load_session_messages(self, session_id: int) -> list[TutorChatMessage]:
+        return self.db.exec(
+            select(TutorChatMessage)
+            .where(TutorChatMessage.session_id == session_id)
+            .order_by(TutorChatMessage.created_at.asc(), TutorChatMessage.id.asc())
+        ).all()
+
+    def _load_session_history(self, session_id: int) -> list[TutorMessage]:
+        return [
+            TutorMessage(role=message.role, content=message.content)
+            for message in self._load_session_messages(session_id)
+        ]
+
+    def _message_count(self, session_id: int) -> int:
+        return self.db.exec(
+            select(func.count()).select_from(TutorChatMessage).where(TutorChatMessage.session_id == session_id)
+        ).one()
+
+    def _decode_sources(self, raw_sources: str | None) -> list[TutorSource]:
+        if not raw_sources:
+            return []
+        try:
+            payload = json.loads(raw_sources)
+        except json.JSONDecodeError:
+            return []
+        sources: list[TutorSource] = []
+        for item in payload if isinstance(payload, list) else []:
+            if isinstance(item, dict):
+                try:
+                    sources.append(TutorSource(**item))
+                except Exception:
+                    continue
+        return sources
+
+    def _store_exchange(
+        self,
+        session: TutorChatSession,
+        user_message: str,
+        assistant_message: str,
+        sources: list[TutorSource],
+        style: str,
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        if session.title == self._default_session_title(self._get_course(session.course_id).code):
+            session.title = self._derive_session_title(user_message)
+        session.style = style
+        session.updated_at = now
+        session.last_message_at = now
+        self.db.add(
+            TutorChatMessage(
+                session_id=session.id,
+                role="user",
+                content=user_message,
+                sources_json=None,
+            )
+        )
+        self.db.add(
+            TutorChatMessage(
+                session_id=session.id,
+                role="assistant",
+                content=assistant_message,
+                sources_json=json.dumps([source.model_dump() for source in sources]),
+            )
+        )
+        self.db.add(session)
+        self.db.commit()
+        self.db.refresh(session)
+
+    def _derive_session_title(self, message: str) -> str:
+        cleaned = " ".join(message.split())
+        if not cleaned:
+            return "New chat"
+        return cleaned[:48].rstrip(" ,.;:!?") or "New chat"
 
     def _collect_materials(self, course_id: int, message: str, history: list) -> list[dict]:
         materials = self.db.exec(
@@ -159,9 +371,15 @@ class TutorService:
                 return cleaned[:240]
         return None
 
-    def _build_context_text(self, course: Course, request: TutorChatRequest, materials: list[dict]) -> str:
+    def _build_context_text(
+        self,
+        course: Course,
+        request: TutorChatRequest,
+        materials: list[dict],
+        history: list[TutorMessage],
+    ) -> str:
         history_lines = []
-        for item in request.history[-6:]:
+        for item in history[-6:]:
             history_lines.append(f"{item.role.upper()}: {item.content}")
 
         source_blocks = []
