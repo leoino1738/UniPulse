@@ -4,10 +4,12 @@ import AppTopBar from '../components/AppTopBar';
 import { useCourses } from '../hooks/useCourses';
 import {
   generateQuestions,
+  getAttemptHistory,
   getCourseMaterials,
   submitAttempt,
 } from '../services/course-service';
 import type {
+  AttemptHistoryItem,
   AttemptResponse,
   Course,
   CourseMaterial,

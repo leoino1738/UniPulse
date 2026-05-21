@@ -1,3 +1,4 @@
+import base64
 import json
 import re
 from collections import Counter
@@ -12,6 +13,7 @@ from models.course import Course
 from models.content import Chunk, CourseMaterial, ProcessingStatus, Summary
 from models.tutor import TutorChatMessage, TutorChatSession
 from schemas.tutor_schemas import (
+    TutorAttachment,
     TutorChatRequest,
     TutorChatResponse,
     TutorCreateSessionRequest,
@@ -20,6 +22,10 @@ from schemas.tutor_schemas import (
     TutorSessionSummary,
     TutorSource,
     TutorMessage,
+)
+from services.document_structure import (
+    extract_submission_text_and_structure,
+    format_document_structure_for_prompt,
 )
 from services.ai.ai_config import MODELS
 from services.ai.base_ai_service import call_ai, load_prompt
@@ -31,11 +37,30 @@ class TutorAIResponse(BaseModel):
 
 
 STYLE_GUIDANCE = {
-    "helpful": "Be thorough, structured, and supportive. Explain concepts clearly and build intuition.",
-    "direct": "Be concise and direct. Answer the question without extra filler.",
-    "genz": "Use a friendly modern tone, but stay accurate and grounded.",
-    "socratic": "Guide the student with questions first, then small hints, then the answer if needed.",
+    "helpful": (
+        "Default to a teaching mode. Explain the answer step by step, define key terms, "
+        "show the reasoning, and include a short recap or example when useful. "
+        "Use a calm academic tone and prioritize clarity over brevity."
+    ),
+    "direct": (
+        "Use a compressed answer style. Lead with the final answer immediately, "
+        "skip filler, keep explanations short, and only add one short clarification if needed. "
+        "Do not add extra teaching unless the user asks for it."
+    ),
+    "genz": (
+        "Use a relaxed conversational tone that feels modern and energetic, but stay precise. "
+        "Use simple language, short punchy sentences, and light personality. "
+        "Keep the explanation real and helpful, not gimmicky or childish."
+    ),
+    "socratic": (
+        "Do not give the full answer immediately. Start with one or two guiding questions, "
+        "then provide a small hint, then a final answer only if the user still needs it. "
+        "Push the student to think before you explain."
+    ),
 }
+
+MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+IMAGE_MIME_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
 
 
 class TutorService:
@@ -81,22 +106,32 @@ class TutorService:
 
     def chat(self, request: TutorChatRequest) -> TutorChatResponse:
         course = self._get_course(request.course_id)
+        raw_message = request.message.strip()
+        user_message = raw_message or "Please analyze the attached file and help me understand it."
+        session_title_hint = raw_message or (request.attachment.file_name if request.attachment else user_message)
+        attachment_context = None
+        attachment_parts: list[dict[str, object]] = []
+
+        if request.attachment:
+            attachment_context, attachment_parts = self._prepare_attachment_context(request.attachment)
+
         session = self._resolve_session(course, request)
         session_history = self._load_session_history(session.id)
         prompt_history = session_history if session_history else request.history
-        materials = self._collect_materials(request.course_id, request.message, prompt_history)
+        materials = self._collect_materials(request.course_id, user_message, prompt_history)
 
-        if not materials:
+        if not materials and not attachment_context:
             answer = (
                 f"I do not have any processed materials for {course.code} yet. "
                 "Upload slides, PDFs, or lecture recordings first, then I can answer from your course content."
             )
             self._store_exchange(
                 session=session,
-                user_message=request.message,
+                user_message=user_message,
                 assistant_message=answer,
                 sources=[],
                 style=request.style,
+                session_title_hint=session_title_hint,
             )
             return TutorChatResponse(
                 session_id=session.id,
@@ -115,13 +150,21 @@ class TutorService:
                 used_course_context=False,
             )
 
-        context_text = self._build_context_text(course, request, materials, prompt_history)
+        context_text = self._build_context_text(
+            course,
+            request,
+            materials,
+            prompt_history,
+            attachment_context,
+            user_message,
+        )
         result = call_ai(
             system_prompt=load_prompt("tutor_system.txt"),
             user_prompt=context_text,
             response_schema=TutorAIResponse,
             model=MODELS["fast"],
             max_tokens_key="summary",
+            attachments=attachment_parts or None,
         )
 
         sources = [
@@ -135,10 +178,11 @@ class TutorService:
         ]
         self._store_exchange(
             session=session,
-            user_message=request.message,
+            user_message=user_message,
             assistant_message=result.answer.strip(),
             sources=sources,
             style=request.style,
+            session_title_hint=session_title_hint,
         )
 
         return TutorChatResponse(
@@ -151,7 +195,7 @@ class TutorService:
             answer=result.answer.strip(),
             sources=sources,
             suggested_prompts=result.suggested_prompts[:3],
-            used_course_context=True,
+            used_course_context=bool(materials),
         )
 
     def _get_course(self, course_id: int) -> Course:
@@ -276,10 +320,11 @@ class TutorService:
         assistant_message: str,
         sources: list[TutorSource],
         style: str,
+        session_title_hint: str | None = None,
     ) -> None:
         now = datetime.now(timezone.utc)
         if session.title == self._default_session_title(self._get_course(session.course_id).code):
-            session.title = self._derive_session_title(user_message)
+            session.title = self._derive_session_title(session_title_hint or user_message)
         session.style = style
         session.updated_at = now
         session.last_message_at = now
@@ -387,6 +432,8 @@ class TutorService:
         request: TutorChatRequest,
         materials: list[dict],
         history: list[TutorMessage],
+        attachment_context: str | None = None,
+        user_message: str | None = None,
     ) -> str:
         history_lines = []
         for item in history[-6:]:
@@ -412,24 +459,79 @@ class TutorService:
             )
 
         style_hint = STYLE_GUIDANCE.get(request.style, STYLE_GUIDANCE["helpful"])
+        attachment_section = (
+            f"Attachment context:\n{attachment_context}\n"
+            if attachment_context
+            else "No attachment provided.\n"
+        )
         return f"""You are the UniPulse AI Tutor for {course.code} - {course.name}.
 Style: {request.style}
 Style guidance: {style_hint}
 
 Rules:
+- Follow the selected style strongly. The style should change the structure, length, and tone of the answer.
 - Use only the provided course context when possible.
+- If an attachment is provided, use it directly as part of the answer context.
 - If the context is insufficient, say what is missing and answer cautiously.
 - Do not invent course facts.
 - Keep the answer practical and student-friendly.
+- If the style is "helpful", explain step by step with a recap.
+- If the style is "direct", answer first and keep it short.
+- If the style is "genz", sound conversational and relaxed while staying accurate.
+- If the style is "socratic", ask guiding questions before giving the answer.
 - Return valid JSON with keys: answer, suggested_prompts.
 - suggested_prompts must contain exactly 3 concise follow-up prompts.
+- Do not ignore the requested style even if the question is simple.
+- If the style and the question conflict, still preserve the style and keep the answer grounded.
 
-Conversation:
+        Conversation:
 {chr(10).join(history_lines) if history_lines else 'No prior conversation.'}
 
-Student question:
-{request.message}
+        Student question:
+{user_message or request.message}
 
 Course context:
 {chr(10).join(source_blocks)}
+
+{attachment_section}
 """
+
+    def _prepare_attachment_context(self, attachment: TutorAttachment) -> tuple[str, list[dict[str, object]]]:
+        try:
+            raw_bytes = base64.b64decode(attachment.data_base64, validate=True)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Invalid attachment data.") from exc
+
+        if len(raw_bytes) > MAX_ATTACHMENT_BYTES:
+            raise HTTPException(status_code=400, detail="Attachment exceeds 10MB limit")
+
+        if attachment.mime_type in IMAGE_MIME_TYPES or attachment.mime_type.startswith("image/"):
+            data_url = f"data:{attachment.mime_type};base64,{attachment.data_base64}"
+            attachment_context = (
+                f"Attachment file: {attachment.file_name} ({attachment.mime_type})\n"
+                "The user attached an image. Inspect it directly and answer the question about what it shows."
+            )
+            attachment_parts = [
+                {
+                    "type": "image_url",
+                    "image_url": {"url": data_url},
+                }
+            ]
+            return attachment_context, attachment_parts
+
+        try:
+            text_content, structure = extract_submission_text_and_structure(raw_bytes, attachment.file_name)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Could not read the attachment.") from exc
+
+        if not text_content.strip():
+            raise HTTPException(status_code=400, detail="Attachment does not contain readable text.")
+
+        attachment_context = (
+            f"Attachment file: {attachment.file_name} ({attachment.mime_type})\n"
+            f"Attachment text:\n{text_content[:8000]}\n"
+            f"Attachment structure:\n{format_document_structure_for_prompt(structure)}"
+        )
+        return attachment_context, []

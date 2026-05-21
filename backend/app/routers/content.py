@@ -63,6 +63,7 @@ async def upload_material(
         material_type=ALLOWED_TYPES[file.content_type],
         file_size_bytes=len(file_bytes),
         user_id=current_user.id,
+        user_email=current_user.email,
     )
 
 

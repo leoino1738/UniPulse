@@ -9,6 +9,7 @@ import {
   deleteTutorSession,
   getTutorSession,
   listTutorSessions,
+  type TutorAttachment,
   type TutorStyle,
   type TutorMessage as TutorChatMessage,
   type TutorSource,
@@ -53,6 +54,43 @@ function IconSettings() { return <svg className="w-4 h-4" fill="none" viewBox="0
 function IconMenu() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>; }
 function IconSend() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" /></svg>; }
 function IconFile() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" /></svg>; }
+function IconTrash() { return <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>; }
+function IconX() { return <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>; }
+
+const ALLOWED_ATTACHMENT_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'text/plain',
+]);
+const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024;
+
+function getAttachmentMimeType(file: File): string {
+  if (file.type) return file.type;
+  const ext = file.name.split('.').pop()?.toLowerCase();
+  switch (ext) {
+    case 'png':
+      return 'image/png';
+    case 'jpg':
+    case 'jpeg':
+      return 'image/jpeg';
+    case 'webp':
+      return 'image/webp';
+    case 'gif':
+      return 'image/gif';
+    case 'pdf':
+      return 'application/pdf';
+    case 'docx':
+      return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    case 'txt':
+      return 'text/plain';
+    default:
+      return 'application/octet-stream';
+  }
+}
 
 export default function AITutorPage() {
   const navigate = useNavigate();
@@ -72,8 +110,11 @@ export default function AITutorPage() {
   const [isLoadingSession, setIsLoadingSession] = useState(false);
   const [isSessionDrawerOpen, setIsSessionDrawerOpen] = useState(false);
   const [deletingSessionId, setDeletingSessionId] = useState<number | null>(null);
+  const [pendingAttachment, setPendingAttachment] = useState<TutorAttachment | null>(null);
+  const [pendingAttachmentLabel, setPendingAttachmentLabel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const currentCourse = useMemo(
     () => courses.find((course) => course.id === selectedCourseId) ?? null,
@@ -99,6 +140,8 @@ export default function AITutorPage() {
       setSuggestedPrompts(DEFAULT_PROMPTS.map((p) => p.prompt));
       setIsSessionDrawerOpen(false);
       setDeletingSessionId(null);
+      setPendingAttachment(null);
+      setPendingAttachmentLabel(null);
       return;
     }
 
@@ -111,6 +154,8 @@ export default function AITutorPage() {
       setError(null);
       setActiveStyle('helpful');
       setSuggestedPrompts(DEFAULT_PROMPTS.map((p) => p.prompt));
+      setPendingAttachment(null);
+      setPendingAttachmentLabel(null);
       try {
         const sessions = await listTutorSessions(courseId);
         if (cancelled) return;
@@ -177,6 +222,8 @@ export default function AITutorPage() {
       );
       setActiveStyle(session.style);
       setInputValue('');
+      setPendingAttachment(null);
+      setPendingAttachmentLabel(null);
       setIsSessionDrawerOpen(false);
       await refreshSessionSummaries(currentCourse.id);
     } catch (err) {
@@ -221,7 +268,8 @@ export default function AITutorPage() {
   }, [messages]);
 
   async function sendMessage(promptOverride?: string) {
-    const message = (promptOverride ?? inputValue).trim();
+    const baseMessage = (promptOverride ?? inputValue).trim();
+    const message = baseMessage || (pendingAttachment ? 'Please analyze the attached file and help me understand it.' : '');
     if (!message || !currentCourse || isSending || isLoadingSession) return;
 
     const nextUserMessage: ChatMessage = { role: 'user', content: message };
@@ -230,6 +278,7 @@ export default function AITutorPage() {
     setInputValue('');
     setIsSending(true);
     setError(null);
+    const attachment = pendingAttachment;
 
     try {
       const history: TutorChatMessage[] = nextMessages
@@ -242,10 +291,13 @@ export default function AITutorPage() {
         style: activeStyle,
         history,
         session_id: selectedSessionId,
+        attachment,
       });
 
       setSelectedSessionId(response.session_id);
       void refreshSessionSummaries(currentCourse.id);
+      setPendingAttachment(null);
+      setPendingAttachmentLabel(null);
       setMessages((prev) => [
         ...prev,
         {
@@ -260,7 +312,8 @@ export default function AITutorPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.');
       setMessages((prev) => prev.slice(0, -1));
-      setInputValue(message);
+      setInputValue(baseMessage);
+      setPendingAttachment(attachment);
     } finally {
       setIsSending(false);
     }
@@ -279,6 +332,8 @@ export default function AITutorPage() {
       setMessages([]);
       setInputValue('');
       setSuggestedPrompts(DEFAULT_PROMPTS.map((p) => p.prompt));
+      setPendingAttachment(null);
+      setPendingAttachmentLabel(null);
       void refreshSessionSummaries(currentCourse.id);
       setIsSessionDrawerOpen(false);
     } catch (err) {
@@ -286,7 +341,59 @@ export default function AITutorPage() {
     }
   }
 
+  function validateAttachmentFile(file: File): string | null {
+    const mimeType = getAttachmentMimeType(file);
+    if (!ALLOWED_ATTACHMENT_TYPES.has(mimeType)) {
+      return 'File type not supported. Accepted: PNG, JPEG, WEBP, GIF, PDF, DOCX, TXT.';
+    }
+    if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
+      return 'File is too large. Maximum size is 10MB.';
+    }
+    return null;
+  }
+
+  async function readFileAsBase64(file: File): Promise<string> {
+    const buffer = await file.arrayBuffer();
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    for (let i = 0; i < bytes.length; i += 1) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
+  }
+
+  async function handleAttachmentSelected(file: File) {
+    if (!currentCourse) {
+      setError('Select a class first.');
+      return;
+    }
+
+    const validationError = validateAttachmentFile(file);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    try {
+      const data_base64 = await readFileAsBase64(file);
+      setPendingAttachment({
+        file_name: file.name,
+        mime_type: getAttachmentMimeType(file),
+        data_base64,
+      });
+      setPendingAttachmentLabel(`${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not read the attachment.');
+    }
+  }
+
+  function openComputerUpload() {
+    attachmentInputRef.current?.click();
+  }
+
   const introVisible = messages.length === 0;
+  const canSend = Boolean(currentCourse) && !isSending && !isLoadingSession && (inputValue.trim().length > 0 || pendingAttachment);
 
   return (
     <div className="min-h-screen text-gray-900" style={{ backgroundColor: '#f8f9fa' }}>
@@ -295,55 +402,151 @@ export default function AITutorPage() {
       <div className="flex" style={{ height: 'calc(100vh - 64px)' }}>
         <AppSidebar selectedCourseId={selectedCourseId} onSelectCourse={setSelectedCourseId} />
 
-        <main className="flex-1 flex flex-col min-w-0">
-          <div className="flex items-center justify-between px-6 py-3 border-b border-gray-100 bg-white flex-shrink-0">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setIsSessionDrawerOpen((value) => !value)}
-                disabled={!currentCourse}
-                aria-label="Open chat history"
-                className="w-8 h-8 rounded-lg hover:bg-gray-50 text-gray-500 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <IconMenu />
-              </button>
-              <div
-                className="w-9 h-9 rounded-full flex items-center justify-center text-white flex-shrink-0"
-                style={{ background: 'linear-gradient(135deg, #006AA3, #03045E)' }}
-              >
-                <IconSparkle />
+        <main className="flex-1 flex min-w-0">
+          {currentCourse && (
+            <aside
+              className={`overflow-hidden bg-white shadow-sm flex flex-col flex-shrink-0 transition-[width,opacity] duration-300 ease-in-out ${
+                isSessionDrawerOpen
+                  ? 'w-80 max-w-[85vw] opacity-100 border-r border-gray-100'
+                  : 'w-0 opacity-0 pointer-events-none border-r-0'
+              }`}
+            >
+              <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-gray-900">Chat history</p>
+                  <p className="text-[11px] text-gray-500 truncate">
+                    {currentCourse.code} · {currentCourse.name}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsSessionDrawerOpen(false)}
+                  className="w-8 h-8 rounded-lg text-gray-500 hover:bg-gray-50 flex items-center justify-center"
+                  aria-label="Close chat history"
+                >
+                  ×
+                </button>
               </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-gray-900 truncate">
-                  {currentCourse ? `${currentCourse.name} Tutor` : 'AI Tutor'}
-                </p>
-                <p className="text-[11px] text-gray-400 truncate">
-                  {currentCourse ? `Grounded in your ${currentCourse.code} materials` : 'Select a class to begin'}
-                </p>
+              <div className="p-3 border-b border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => void startNewSession()}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#023e8a] px-3 py-2 text-sm font-semibold text-white hover:bg-[#023e8a]/90"
+                >
+                  <IconPlus /> New chat
+                </button>
               </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-gray-500 bg-gray-50 border border-gray-100 px-2.5 py-1 rounded-full flex items-center gap-1">
-                <IconChat /> {messages.length}
-              </span>
-              <button
-                onClick={() => void startNewSession()}
-                disabled={!currentCourse}
-                className="text-[11px] font-semibold text-gray-600 hover:text-gray-900 px-2.5 py-1 rounded-md hover:bg-gray-50 flex items-center gap-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <IconPlus /> New chat
-              </button>
-              <button
-                onClick={() => navigate('/dashboard')}
-                className="text-[11px] font-semibold text-gray-600 hover:text-gray-900 px-2.5 py-1 rounded-md hover:bg-gray-50 flex items-center gap-1 transition-colors"
-              >
-                ← Back
-              </button>
-            </div>
-          </div>
+              <div className="flex-1 overflow-auto p-3 space-y-2">
+                {sessionSummaries.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-gray-200 p-4 text-sm text-gray-500">
+                    No saved chats yet for this class.
+                  </div>
+                ) : (
+                  sessionSummaries.map((session) => {
+                    const isActive = session.id === selectedSessionId;
+                    return (
+                      <div
+                        key={session.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => void openSession(session.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            void openSession(session.id);
+                          }
+                        }}
+                        className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                          isActive
+                            ? 'border-[#023e8a] bg-[#023e8a]/[0.04]'
+                            : 'border-gray-100 bg-white hover:border-gray-200 hover:bg-gray-50'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-gray-900 truncate">{session.title}</p>
+                            <p className="text-[11px] text-gray-500 capitalize">
+                              {session.style} · {session.message_count} messages
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <span className="text-[11px] text-gray-400">
+                              {new Date(session.last_message_at).toLocaleDateString(undefined, {
+                                month: 'short',
+                                day: 'numeric',
+                              })}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void removeSession(session.id);
+                              }}
+                              disabled={deletingSessionId === session.id}
+                              className="rounded-md px-2 py-1 text-[11px] font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
+                              aria-label={`Delete ${session.title}`}
+                            >
+                              {deletingSessionId === session.id ? 'Deleting...' : 'Delete'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </aside>
+          )}
 
-          <div className="flex-1 overflow-auto px-8 py-8">
-            <div className="max-w-3xl mx-auto pb-6">
+          <div className="flex-1 flex flex-col min-w-0">
+            <div className="flex items-center justify-between px-6 py-3 border-b border-gray-100 bg-white flex-shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setIsSessionDrawerOpen((value) => !value)}
+                  disabled={!currentCourse}
+                  aria-label="Open chat history"
+                  className="w-8 h-8 rounded-lg hover:bg-gray-50 text-gray-500 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <IconMenu />
+                </button>
+                <div
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-white flex-shrink-0"
+                  style={{ background: 'linear-gradient(135deg, #006AA3, #03045E)' }}
+                >
+                  <IconSparkle />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-gray-900 truncate">
+                    {currentCourse ? `${currentCourse.name} Tutor` : 'AI Tutor'}
+                  </p>
+                  <p className="text-[11px] text-gray-400 truncate">
+                    {currentCourse ? `Grounded in your ${currentCourse.code} materials` : 'Select a class to begin'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold text-gray-500 bg-gray-50 border border-gray-100 px-2.5 py-1 rounded-full flex items-center gap-1">
+                  <IconChat /> {messages.length}
+                </span>
+                <button
+                  onClick={() => void startNewSession()}
+                  disabled={!currentCourse}
+                  className="text-[11px] font-semibold text-gray-600 hover:text-gray-900 px-2.5 py-1 rounded-md hover:bg-gray-50 flex items-center gap-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <IconPlus /> New chat
+                </button>
+                <button
+                  onClick={() => navigate('/dashboard')}
+                  className="text-[11px] font-semibold text-gray-600 hover:text-gray-900 px-2.5 py-1 rounded-md hover:bg-gray-50 flex items-center gap-1 transition-colors"
+                >
+                  ← Back
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-auto px-8 py-8">
+              <div className="max-w-3xl mx-auto pb-6">
               {introVisible ? (
                 <>
                   <div className="flex items-center justify-center gap-2 mb-5">
@@ -466,28 +669,58 @@ export default function AITutorPage() {
                   <div ref={chatEndRef} />
                 </div>
               )}
+              </div>
             </div>
-          </div>
 
-          <div className="border-t border-gray-100 bg-white px-6 py-4 flex-shrink-0">
-            <div className="max-w-3xl mx-auto">
+            <div className="border-t border-gray-100 bg-white px-6 py-4 flex-shrink-0">
+              <div className="max-w-3xl mx-auto">
+              {pendingAttachment && pendingAttachmentLabel && (
+                <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs text-gray-700">
+                  <IconFile />
+                  <span className="max-w-[18rem] truncate">{pendingAttachmentLabel}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingAttachment(null);
+                      setPendingAttachmentLabel(null);
+                    }}
+                    className="ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full text-gray-500 hover:bg-white hover:text-gray-900"
+                    aria-label="Remove attachment"
+                  >
+                    <IconX />
+                  </button>
+                </div>
+              )}
               <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-2xl p-1.5 pl-2">
                 <button
                   type="button"
-                  onClick={() => navigate('/library')}
+                  onClick={openComputerUpload}
                   className="w-8 h-8 rounded-lg text-gray-400 hover:bg-white hover:text-[#023e8a] flex items-center justify-center flex-shrink-0 transition-colors"
-                  title="Open Library"
+                  title="Add attachment from computer"
                 >
                   <IconPlus />
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate('/library')}
+                  onClick={openComputerUpload}
                   className="w-8 h-8 rounded-lg text-gray-400 hover:bg-white hover:text-[#023e8a] flex items-center justify-center flex-shrink-0 transition-colors"
-                  title="Attach material"
+                  title="Add attachment from computer"
                 >
                   <IconFile />
                 </button>
+                <input
+                  ref={attachmentInputRef}
+                  type="file"
+                  className="hidden"
+                  accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.docx,.txt"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      void handleAttachmentSelected(file);
+                    }
+                    e.target.value = '';
+                  }}
+                />
                 <input
                   ref={inputRef}
                   value={inputValue}
@@ -505,7 +738,7 @@ export default function AITutorPage() {
                 <button
                   type="button"
                   onClick={() => void sendMessage()}
-                  disabled={!currentCourse || isSending || inputValue.trim().length === 0}
+                  disabled={!canSend}
                   className="w-9 h-9 rounded-xl text-white flex items-center justify-center flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                   style={{ background: 'linear-gradient(135deg, #006AA3, #03045E)' }}
                 >
@@ -516,107 +749,11 @@ export default function AITutorPage() {
                 Answers are grounded in your uploaded materials and current class context.
               </p>
               {error && <p className="text-xs text-red-500 text-center mt-2">{error}</p>}
+              </div>
             </div>
           </div>
         </main>
       </div>
-
-      {isSessionDrawerOpen && currentCourse && (
-        <div className="fixed inset-0 z-40">
-          <button
-            type="button"
-            aria-label="Close chat history"
-            className="absolute inset-0 bg-black/20"
-            onClick={() => setIsSessionDrawerOpen(false)}
-          />
-          <aside className="absolute left-0 top-[64px] bottom-0 w-80 max-w-[85vw] bg-white border-r border-gray-100 shadow-2xl flex flex-col">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-gray-900">Chat history</p>
-                <p className="text-[11px] text-gray-500 truncate">
-                  {currentCourse.code} · {currentCourse.name}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSessionDrawerOpen(false)}
-                className="w-8 h-8 rounded-lg text-gray-500 hover:bg-gray-50 flex items-center justify-center"
-                aria-label="Close chat history"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-3 border-b border-gray-100">
-              <button
-                type="button"
-                onClick={() => void startNewSession()}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#023e8a] px-3 py-2 text-sm font-semibold text-white hover:bg-[#023e8a]/90"
-              >
-                <IconPlus /> New chat
-              </button>
-            </div>
-            <div className="flex-1 overflow-auto p-3 space-y-2">
-              {sessionSummaries.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-gray-200 p-4 text-sm text-gray-500">
-                  No saved chats yet for this class.
-                </div>
-              ) : (
-                sessionSummaries.map((session) => {
-                  const isActive = session.id === selectedSessionId;
-                  return (
-                    <div
-                      key={session.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => void openSession(session.id)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          void openSession(session.id);
-                        }
-                      }}
-                      className={`w-full rounded-xl border p-3 text-left transition-colors ${
-                        isActive
-                          ? 'border-[#023e8a] bg-[#023e8a]/[0.04]'
-                          : 'border-gray-100 bg-white hover:border-gray-200 hover:bg-gray-50'
-                      }`}
-                    >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-gray-900 truncate">{session.title}</p>
-                            <p className="text-[11px] text-gray-500 capitalize">
-                              {session.style} · {session.message_count} messages
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            <span className="text-[11px] text-gray-400">
-                              {new Date(session.last_message_at).toLocaleDateString(undefined, {
-                                month: 'short',
-                                day: 'numeric',
-                              })}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                void removeSession(session.id);
-                              }}
-                              disabled={deletingSessionId === session.id}
-                              className="rounded-md px-2 py-1 text-[11px] font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
-                              aria-label={`Delete ${session.title}`}
-                            >
-                              {deletingSessionId === session.id ? 'Deleting...' : 'Delete'}
-                            </button>
-                          </div>
-                        </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </aside>
-        </div>
-      )}
     </div>
   );
 }

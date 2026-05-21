@@ -1,7 +1,7 @@
 import json
 import logging
 import time
-from typing import TypeVar, Type
+from typing import Any, TypeVar, Type
 
 from pydantic import BaseModel, ValidationError
 from services.ai.ai_config import get_client, MAX_TOKENS, RETRY_DELAY, MAX_RETRIES
@@ -25,6 +25,7 @@ def call_ai(
     response_schema: Type[T],
     model: str = "gpt-4o-mini",
     max_tokens_key: str = "summary",
+    attachments: list[dict[str, Any]] | None = None,
 ) -> T:
     """
     Standard AI call pattern for the whole team.
@@ -49,12 +50,18 @@ def call_ai(
 
     for attempt in range(1, MAX_RETRIES + 1):
         try:
+            user_content: str | list[dict[str, Any]]
+            if attachments:
+                user_content = [{"type": "text", "text": user_prompt}, *attachments]
+            else:
+                user_content = user_prompt
+
             response = client.chat.completions.create(
                 model=model,
                 response_format={"type": "json_object"},
                 messages=[
                     {"role": "system", "content": system_prompt},
-                    {"role": "user",   "content": user_prompt},
+                    {"role": "user",   "content": user_content},
                 ],
                 max_tokens=MAX_TOKENS.get(max_tokens_key, 500),
             )
