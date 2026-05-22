@@ -13,6 +13,11 @@ class CriterionFeedback(BaseModel):
     comments: str
     suggestions: Optional[str] = None
 
+class InlineHighlight(BaseModel):
+    passage_text: str
+    feedback: str
+    suggested_rewrite: Optional[str] = None
+
 class FeedbackResponse(BaseModel):
     overall_score: float
     overall_comments: str
@@ -20,6 +25,7 @@ class FeedbackResponse(BaseModel):
     strengths: List[str]
     improvements: List[str]
     next_steps: List[str]
+    highlights: Optional[List[InlineHighlight]] = None
 
 def generate_feedback(
     text_content: str,
@@ -63,7 +69,8 @@ Requirements:
 - Include exactly these criterion keys: argument, structure, evidence, clarity.
 - strengths: 3 specific things the student did well (each 1-2 sentences).
 - improvements: 3 specific areas that need work (each 1-2 sentences).
-- next_steps: 3 concrete actionable steps the student should take (each 1-2 sentences)."""
+- next_steps: 3 concrete actionable steps the student should take (each 1-2 sentences).
+- highlights: 2-4 inline annotations. For each, quote a short passage (passage_text), explain what works or needs improvement (feedback), and optionally provide a suggested_rewrite."""
 
     result = call_ai(
         system_prompt=load_prompt("feedback_system.txt"),
