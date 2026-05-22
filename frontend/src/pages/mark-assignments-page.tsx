@@ -494,7 +494,7 @@ export default function MarkAssignmentsPage() {
         kind: 'real' as const,
         cls: course?.code ?? 'Unknown',
         title: s.title,
-        score: Math.round(s.overall_score! * 10),
+        score: Math.round(s.overall_score!),
         topComment: s.overall_comments ?? '',
         color: CLASS_COLORS[i % CLASS_COLORS.length],
         submission: s,
@@ -505,7 +505,7 @@ export default function MarkAssignmentsPage() {
   const realScores = submissions
     .filter(s => s.overall_score != null)
     .sort((a, b) => a.submission_id - b.submission_id)
-    .map(s => Math.round(s.overall_score! * 10));
+    .map(s => Math.round(s.overall_score!));
 
   async function handleSubmitted() {
     const fresh = await listAllSubmissions();
