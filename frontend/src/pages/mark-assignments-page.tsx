@@ -162,6 +162,29 @@ function RealFeedbackPanel({ submission, title }: { submission: SubmissionWithFe
             <FeedbackSection title="Strengths" items={submission.strengths ?? []} tone="good" />
             <FeedbackSection title="Areas to improve" items={submission.improvements ?? []} tone="warn" />
             <FeedbackSection title="Suggested next steps" items={submission.next_steps ?? []} tone="info" />
+            {(submission.highlights ?? []).length > 0 && (
+              <div className="rounded-2xl border border-gray-100 bg-white">
+                <div className="flex items-center gap-2.5 px-4 py-3 border-b border-gray-100">
+                  <span className="w-2 h-2 rounded-full bg-[#7C3AED]" />
+                  <span className="text-sm font-bold text-gray-900">Inline annotations</span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-800">{(submission.highlights ?? []).length}</span>
+                </div>
+                <div className="px-4 pb-4 pt-3 space-y-3">
+                  {(submission.highlights ?? []).map((h, i) => (
+                    <div key={i} className="rounded-xl bg-gray-50 border border-gray-100 p-3">
+                      <p className="text-xs font-mono text-gray-600 bg-white border border-gray-200 rounded-lg px-2.5 py-1.5 mb-2 italic">&ldquo;{h.passage_text}&rdquo;</p>
+                      <p className="text-xs text-gray-700 leading-relaxed mb-1">{h.feedback}</p>
+                      {h.suggested_rewrite && (
+                        <div className="mt-2 pt-2 border-t border-gray-100">
+                          <p className="text-[10px] font-bold tracking-widest text-[#7C3AED] uppercase mb-1">Suggested rewrite</p>
+                          <p className="text-xs text-[#7C3AED] leading-relaxed italic">{h.suggested_rewrite}</p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <div className="rounded-2xl bg-amber-50 border border-amber-100 p-4">

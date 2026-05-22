@@ -72,6 +72,7 @@ class FeedbackService:
                 strengths=getattr(ai_result, "strengths", []) or [],
                 improvements=getattr(ai_result, "improvements", []) or [],
                 next_steps=getattr(ai_result, "next_steps", []) or [],
+                highlights=[h.dict() for h in (getattr(ai_result, "highlights", None) or [])],
             )
             self.db.add(feedback)
             self.db.commit()
@@ -103,6 +104,7 @@ class FeedbackService:
                     {"criterion": s.criterion, "score": s.score, "comments": s.comments, "suggestions": s.suggestions}
                     for s in self.db.exec(select(FeedbackCriteriaScore).where(FeedbackCriteriaScore.feedback_id == feedback.id)).all()
                 ],
+                "highlights": feedback.highlights or [],
             }
         except HTTPException:
             raise
@@ -126,6 +128,7 @@ class FeedbackService:
             "improvements": feedback.improvements or [],
             "next_steps": feedback.next_steps or [],
             "criteria": [{"criterion": s.criterion, "score": s.score, "comments": s.comments, "suggestions": s.suggestions} for s in criteria],
+            "highlights": feedback.highlights or [],
         }
 
     def list_by_course(self, course_id, user_id):
