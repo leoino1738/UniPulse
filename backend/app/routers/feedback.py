@@ -51,6 +51,7 @@ async def list_all_submissions(
             'strengths': feedback.strengths or [] if feedback else [],
             'improvements': feedback.improvements or [] if feedback else [],
             'next_steps': feedback.next_steps or [] if feedback else [],
+            'highlights': feedback.highlights or [] if feedback else [],
             'criteria': criteria,
         })
     return results
