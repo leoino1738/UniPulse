@@ -176,6 +176,7 @@ export interface SubmissionWithFeedback {
   improvements?: string[];
   next_steps?: string[];
   highlights?: InlineHighlight[];
+  created_at?: string;
 }
 
 export async function listCourses(): Promise<Course[]> {

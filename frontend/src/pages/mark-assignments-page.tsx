@@ -434,6 +434,7 @@ type Card = {
   score?: number;
   topComment: string;
   color: string;
+  createdAt?: string;
   submission?: SubmissionWithFeedback;
 };
 
@@ -451,7 +452,7 @@ function AssignmentCard({ card, active, onSelect }: { card: Card; active: boolea
             <span className="text-[11px] font-medium text-gray-500">Assignment</span>
           </div>
           <p className="text-base font-bold text-gray-900 leading-snug truncate mb-1">{card.title}</p>
-          <p className="text-[11px] text-gray-400">AI marked</p>
+          <p className="text-[11px] text-gray-400">{card.createdAt ? `AI marked · ${new Date(card.createdAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}` : "AI marked"}</p>
         </div>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-green-50 text-green-700">
           <span className="w-1.5 h-1.5 rounded-full bg-[#059669]" />
@@ -498,6 +499,7 @@ export default function MarkAssignmentsPage() {
         score: Math.round(s.overall_score!),
         topComment: s.overall_comments ?? '',
         color: CLASS_COLORS[i % CLASS_COLORS.length],
+        createdAt: s.created_at,
         submission: s,
       };
     });

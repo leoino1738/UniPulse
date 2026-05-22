@@ -53,6 +53,7 @@ async def list_all_submissions(
             'improvements': feedback.improvements or [] if feedback else [],
             'next_steps': feedback.next_steps or [] if feedback else [],
             'highlights': feedback.highlights or [] if feedback else [],
+            'created_at': sub.created_at.isoformat() if sub.created_at else None,
             'criteria': criteria,
         })
     return results
