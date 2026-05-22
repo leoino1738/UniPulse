@@ -54,8 +54,8 @@ Submission content:
 {text_content[:8000]}
 
 Requirements:
-- Score each criterion from 1.0 to 10.0, using one decimal place (e.g. 6.5, 7.8, 8.3).
-- Provide one overall score from 1.0 to 10.0, using one decimal place.
+- Score each criterion from 0 to 100 as a percentage (e.g. 65, 78, 83).
+- Provide one overall score from 0 to 100 as a percentage.
 - Be precise and differentiated — avoid rounding to whole numbers.
 - Be specific and actionable in your feedback.
 - Use the document structure to assess organisation, paragraph flow, and conclusion strength.
