@@ -25,7 +25,7 @@ async def submit_assignment(
         text_content=text_content, user_id=current_user.id, rubric=rubric,
     )
 
-@router.get('/all', response_model=list[FeedbackResponse])
+@router.get('/all')
 async def list_all_submissions(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_session)],

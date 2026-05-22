@@ -5,6 +5,7 @@ import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';
 import { submitForMarking, listAllSubmissions } from '../services/course-service';
 import type { FeedbackResponse, SubmissionWithFeedback } from '../services/course-service';
+import HighlightedText from '../components/HighlightedText';
 
 const CLASS_COLORS = ['#023e8a', '#0099B8', '#7C3AED', '#D97706', '#059669', '#DC2626', '#64748b'];
 
@@ -83,13 +84,13 @@ function RealFeedbackPanel({ submission, title }: { submission: SubmissionWithFe
   return (
     <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
       <div className="xl:col-span-3">
-        <div className="rounded-2xl bg-white border border-gray-100 overflow-hidden flex flex-col">
+        <div className="rounded-2xl bg-white border border-gray-100 flex flex-col">
           <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
             <span className="text-xs font-semibold text-gray-700">{title}</span>
             <span className="text-[10px] text-gray-400">{submission.text_content?.trim().split(/\s+/).length ?? 0} words</span>
           </div>
           <div className="flex-1 overflow-auto p-6" style={{ maxHeight: 640 }}>
-            <p className="text-[13px] leading-relaxed text-gray-700 whitespace-pre-wrap">{submission.text_content}</p>
+            <HighlightedText text={submission.text_content ?? ""} highlights={submission.highlights ?? []} />
           </div>
         </div>
       </div>

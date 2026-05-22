@@ -103,6 +103,9 @@ class HighlightResponse(BaseModel):
 
 class FeedbackResponse(BaseModel):
     submission_id: int
+    course_id: Optional[int] = None
+    title: Optional[str] = None
+    text_content: Optional[str] = None
     overall_score: float
     overall_comments: str
     strengths: list[str]
