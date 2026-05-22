@@ -1,6 +1,6 @@
 import logging
 from typing import Any, List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from services.ai.ai_config import MODELS
 from services.ai.base_ai_service import call_ai, load_prompt
 from services.document_structure import format_document_structure_for_prompt
@@ -26,6 +26,38 @@ class FeedbackResponse(BaseModel):
     improvements: List[str]
     next_steps: List[str]
     highlights: Optional[List[InlineHighlight]] = None
+
+    @field_validator("overall_score")
+    @classmethod
+    def validate_overall_score(cls, v: float) -> float:
+        if not (0 <= v <= 100):
+            raise ValueError(f"overall_score {v} out of range 0-100")
+        return v
+
+    @field_validator("highlights")
+    @classmethod
+    def validate_highlights(cls, v):
+        if v is None:
+            return v
+        for h in v:
+            if not h.passage_text or not h.passage_text.strip():
+                raise ValueError("highlight passage_text cannot be empty")
+            if not h.feedback or not h.feedback.strip():
+                raise ValueError("highlight feedback cannot be empty")
+        return v
+
+    @field_validator("criteria")
+    @classmethod
+    def validate_criteria(cls, v: List[CriterionFeedback]) -> List[CriterionFeedback]:
+        required = {"argument", "structure", "evidence", "clarity"}
+        present = {c.criterion for c in v}
+        missing = required - present
+        if missing:
+            raise ValueError(f"Missing required criteria: {missing}")
+        for c in v:
+            if not (0 <= c.score <= 100):
+                raise ValueError(f"Criterion {c.criterion} score {c.score} out of range 0-100")
+        return v
 
 def generate_feedback(
     text_content: str,
@@ -76,7 +108,7 @@ Requirements:
         system_prompt=load_prompt("feedback_system.txt"),
         user_prompt=user_prompt,
         response_schema=FeedbackResponse,
-        model=MODELS["fast"],
+        model=MODELS["standard"],
         max_tokens_key="feedback",
     )
     logger.info(f"Generated feedback for '{title}' — overall score: {result.overall_score}")
