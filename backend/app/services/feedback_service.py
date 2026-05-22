@@ -132,7 +132,22 @@ class FeedbackService:
         }
 
     def list_by_course(self, course_id, user_id):
-        return self.db.exec(select(AssignmentSubmission).where(
+        from schemas.feedback_schemas import FeedbackHistoryItem, FeedbackHistoryResponse
+        submissions = self.db.exec(select(AssignmentSubmission).where(
             AssignmentSubmission.course_id == course_id,
             AssignmentSubmission.user_id == user_id,
         )).all()
+        items = []
+        for s in submissions:
+            feedback = self.db.exec(select(AssignmentFeedback).where(
+                AssignmentFeedback.submission_id == s.id
+            )).first()
+            items.append(FeedbackHistoryItem(
+                submission_id=s.id,
+                course_id=s.course_id,
+                title=s.title,
+                overall_score=feedback.overall_score if feedback else None,
+                overall_comments=feedback.overall_comments if feedback else None,
+                created_at=s.created_at,
+            ))
+        return FeedbackHistoryResponse(submissions=items, count=len(items))
