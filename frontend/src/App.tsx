@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
+import { SidebarDrawerProvider } from './contexts/SidebarDrawerContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import AuthPage from './pages/auth-page';
 import DashboardPage from './pages/dashboard-page';
@@ -26,6 +27,7 @@ export default function App() {
   return (
     // AuthProvider must wrap everything so all pages can access auth state
     <AuthProvider>
+      <SidebarDrawerProvider>
       <BrowserRouter>
         <Routes>
           {/* Public landing page */}
@@ -149,6 +151,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
+      </SidebarDrawerProvider>
     </AuthProvider>
   );
 }

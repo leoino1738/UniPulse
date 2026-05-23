@@ -1,8 +1,9 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useCourses, useCalendarEvents } from '../hooks/useCourses';
 import { createCourse } from '../services/course-service';
 import type { Course } from '../services/course-service';
+import { useSidebarDrawer } from '../contexts/SidebarDrawerContext';
 
 const COURSE_COLORS = ['#023e8a', '#0099B8', '#7C3AED', '#D97706', '#059669', '#DC2626', '#0891B2'];
 
@@ -28,6 +29,10 @@ interface AppSidebarProps {
 export default function AppSidebar({ selectedCourseId = null, onSelectCourse, onCourseCreated }: AppSidebarProps) {
   const { courses } = useCourses();
   const { events } = useCalendarEvents();
+  const { isOpen, close, registerSidebar } = useSidebarDrawer();
+
+  // Register presence so AppTopBar knows whether to show the hamburger.
+  useEffect(() => registerSidebar(), [registerSidebar]);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: '', code: '', university: 'RMIT', semester: '' });
   const [submitting, setSubmitting] = useState(false);
@@ -68,72 +73,97 @@ export default function AppSidebar({ selectedCourseId = null, onSelectCourse, on
     } catch { } finally { setSubmitting(false); }
   }
 
-  return (
-    <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white">
-      <div className="p-4">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">My Classes</p>
-          <button onClick={() => setShowForm(v => !v)} className="text-[#023e8a] hover:bg-[#023e8a]/10 px-2 py-1 rounded text-xs font-semibold flex items-center gap-1">
-            <IconPlus /> Add
-          </button>
-        </div>
-
-        {showForm && (
-          <form onSubmit={handleCreate} className="mb-3 space-y-2 bg-gray-50 rounded-lg p-3">
-            <input required placeholder="Course code e.g. COMP2123" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} className="w-full text-xs border border-gray-200 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#023e8a]" />
-            <input required placeholder="Course name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className="w-full text-xs border border-gray-200 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#023e8a]" />
-            <input required placeholder="Semester e.g. 1" value={form.semester} onChange={e => setForm(f => ({ ...f, semester: e.target.value }))} className="w-full text-xs border border-gray-200 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#023e8a]" />
-            <button type="submit" disabled={submitting} className="w-full text-xs bg-[#023e8a] text-white rounded py-1.5 font-semibold disabled:opacity-50">
-              {submitting ? 'Creating...' : 'Create Course'}
-            </button>
-          </form>
-        )}
-
-        <div className="space-y-1.5">
-          {courses.length === 0 && <p className="text-xs text-gray-400 px-2 py-4 text-center">No courses yet. Add one above.</p>}
-          {courses.map((c, idx) => {
-            const color = COURSE_COLORS[idx % COURSE_COLORS.length];
-            const next = nextEventByCourse[c.id];
-            return (
-              <button
-                key={c.id}
-                onClick={() => onSelectCourse?.(c.id)}
-                className={`w-full flex items-stretch rounded-lg overflow-hidden text-left transition-colors hover:bg-gray-50 ${
-                  selectedCourseId === c.id ? 'bg-gray-50 ring-1 ring-[#023e8a]/20' : ''
-                }`}
-              >
-                <span className="w-1 flex-shrink-0" style={{ background: color }} />
-                <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
-                  <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
-                  <p className="text-xs text-gray-500 truncate">{c.name}</p>
-                  {next ? (
-                    <p className="text-[11px] mt-1 inline-flex items-center gap-1 font-medium" style={{ color: next.color }}>
-                      <span className="w-1 h-1 rounded-full" style={{ background: next.color }} />
-                      {next.title} — {formatDueLabel(next.date)}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-gray-400 truncate">Semester {c.semester}</p>
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        <button className="mt-4 w-full flex items-center justify-between px-2 py-2 text-xs font-semibold tracking-widest text-gray-400 uppercase hover:text-gray-600">
-          <span>Semester 1 · 2025</span>
-          <IconChevronDown />
+  const content = (
+    <div className="p-4">
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">My Classes</p>
+        <button onClick={() => setShowForm(v => !v)} className="text-[#023e8a] hover:bg-[#023e8a]/10 px-3 py-2 md:px-2 md:py-1 min-h-[44px] md:min-h-0 rounded text-xs font-semibold flex items-center gap-1">
+          <IconPlus /> Add
         </button>
-
-        <div className="mt-4 pt-4 border-t border-gray-100 space-y-1">
-          <Link to="/calendar" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm cursor-pointer">
-            <IconCalendar /> Calendar
-          </Link>
-          <Link to="/settings" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm cursor-pointer">
-            <IconSettings /> Settings
-          </Link>
-        </div>
       </div>
-    </aside>
+
+      {showForm && (
+        <form onSubmit={handleCreate} className="mb-3 space-y-2 bg-gray-50 rounded-lg p-3">
+          <input required placeholder="Course code e.g. COMP2123" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} className="w-full text-xs border border-gray-200 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#023e8a]" />
+          <input required placeholder="Course name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className="w-full text-xs border border-gray-200 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#023e8a]" />
+          <input required placeholder="Semester e.g. 1" value={form.semester} onChange={e => setForm(f => ({ ...f, semester: e.target.value }))} className="w-full text-xs border border-gray-200 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#023e8a]" />
+          <button type="submit" disabled={submitting} className="w-full text-xs bg-[#023e8a] text-white rounded py-1.5 font-semibold disabled:opacity-50">
+            {submitting ? 'Creating...' : 'Create Course'}
+          </button>
+        </form>
+      )}
+
+      <div className="space-y-1.5">
+        {courses.length === 0 && <p className="text-xs text-gray-400 px-2 py-4 text-center">No courses yet. Add one above.</p>}
+        {courses.map((c, idx) => {
+          const color = COURSE_COLORS[idx % COURSE_COLORS.length];
+          const next = nextEventByCourse[c.id];
+          return (
+            <button
+              key={c.id}
+              onClick={() => { onSelectCourse?.(c.id); close(); }}
+              className={`w-full flex items-stretch rounded-lg overflow-hidden text-left transition-colors hover:bg-gray-50 ${
+                selectedCourseId === c.id ? 'bg-gray-50 ring-1 ring-[#023e8a]/20' : ''
+              }`}
+            >
+              <span className="w-1 flex-shrink-0" style={{ background: color }} />
+              <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
+                <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
+                <p className="text-xs text-gray-500 truncate">{c.name}</p>
+                {next ? (
+                  <p className="text-[11px] mt-1 inline-flex items-center gap-1 font-medium" style={{ color: next.color }}>
+                    <span className="w-1 h-1 rounded-full" style={{ background: next.color }} />
+                    {next.title} — {formatDueLabel(next.date)}
+                  </p>
+                ) : (
+                  <p className="text-xs text-gray-400 truncate">Semester {c.semester}</p>
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <button className="mt-4 w-full flex items-center justify-between px-2 py-2 text-xs font-semibold tracking-widest text-gray-400 uppercase hover:text-gray-600">
+        <span>Semester 1 · 2025</span>
+        <IconChevronDown />
+      </button>
+
+      <div className="mt-4 pt-4 border-t border-gray-100 space-y-1">
+        <Link to="/calendar" onClick={close} className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm cursor-pointer">
+          <IconCalendar /> Calendar
+        </Link>
+        <Link to="/settings" onClick={close} className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm cursor-pointer">
+          <IconSettings /> Settings
+        </Link>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop sidebar — md and up */}
+      <aside className="hidden md:block w-72 flex-shrink-0 border-r border-gray-100 bg-white">
+        {content}
+      </aside>
+
+      {/* Mobile drawer — below md. Backdrop + slide-in panel. */}
+      <div className={`md:hidden fixed inset-0 z-40 ${isOpen ? '' : 'pointer-events-none'}`} aria-hidden={!isOpen}>
+        {/* Backdrop */}
+        <div
+          onClick={close}
+          className={`absolute inset-0 bg-gray-900/40 transition-opacity duration-150 ${isOpen ? 'opacity-100' : 'opacity-0'}`}
+        />
+        {/* Panel */}
+        <aside
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sidebar navigation"
+          className={`absolute top-0 left-0 h-full w-72 max-w-[85%] bg-white border-r border-gray-100 rounded-r-2xl shadow-xl overflow-y-auto transition-transform duration-200 ease-out ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        >
+          {content}
+        </aside>
+      </div>
+    </>
   );
 }
