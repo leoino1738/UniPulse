@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import AppTopBar from '../components/AppTopBar';
+import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';
 import {
   generateQuestions,
@@ -36,9 +37,6 @@ interface PracticeSet {
 }
 
 const IconPlus = () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>;
-const IconChevronDown = () => <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>;
-const IconCalendar = () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>;
-const IconSettings = () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><circle cx="12" cy="12" r="3" /><path strokeLinecap="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" /></svg>;
 const IconClock = () => <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><circle cx="12" cy="12" r="9" /><path strokeLinecap="round" d="M12 7v5l3 2" /></svg>;
 const IconList = () => <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M4 6h16M4 12h16M4 18h10" /></svg>;
 const IconFile = () => <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path strokeLinecap="round" d="M14 2v6h6" /></svg>;
@@ -47,46 +45,6 @@ const IconArrowRight = () => <svg className="w-3 h-3" fill="none" viewBox="0 0 2
 const IconRetry = () => <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M3 12a9 9 0 1 0 3-6.7" /><path strokeLinecap="round" d="M3 4v5h5" /></svg>;
 const IconClose = () => <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" /></svg>;
 const IconUploadLg = () => <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6}><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>;
-
-function Sidebar({ courses, isLoading, onSelect }: { courses: Course[]; isLoading: boolean; onSelect: (id: number) => void }) {
-  return (
-    <aside className="w-72 flex-shrink-0 border-r border-gray-100 bg-white">
-      <div className="p-4">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase">My Classes</p>
-          <button className="text-[#023e8a] hover:bg-[#023e8a]/10 px-2 py-1 rounded text-xs font-semibold flex items-center gap-1"><IconPlus /> Add</button>
-        </div>
-        <div className="space-y-1.5">
-          {isLoading ? (
-            Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-14 rounded-lg bg-gray-100 animate-pulse" />)
-          ) : courses.length === 0 ? (
-            <p className="text-xs text-gray-400 px-2 py-3">No classes yet</p>
-          ) : (
-            courses.map((c, i) => {
-              const color = CLASS_COLORS[i % CLASS_COLORS.length];
-              return (
-                <button key={c.id} onClick={() => onSelect(c.id)} className="w-full flex items-stretch rounded-lg overflow-hidden hover:bg-gray-50 text-left group transition-colors">
-                  <span className="w-1 flex-shrink-0" style={{ background: color }} />
-                  <div className="flex-1 py-2 pl-3 pr-2 min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 truncate">{c.code}</p>
-                    <p className="text-xs text-gray-500 truncate">{c.name}</p>
-                  </div>
-                </button>
-              );
-            })
-          )}
-        </div>
-        <button className="mt-4 w-full flex items-center justify-between px-2 py-2 text-xs font-semibold tracking-widest text-gray-400 uppercase hover:text-gray-600">
-          <span>Semester 1 · 2025</span><IconChevronDown />
-        </button>
-        <div className="mt-4 pt-4 border-t border-gray-100 space-y-1">
-          <Link to="/calendar" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm"><IconCalendar /> Calendar</Link>
-          <Link to="/settings" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 text-gray-600 text-sm"><IconSettings /> Settings</Link>
-        </div>
-      </div>
-    </aside>
-  );
-}
 
 function FormatPill({ format, size = 'md' }: { format: Format; size?: 'sm' | 'md' }) {
   const cls = format === 'short' ? 'bg-sky-100 text-sky-700' : format === 'long' ? 'bg-violet-100 text-violet-700' : 'bg-emerald-100 text-emerald-700';
@@ -659,7 +617,7 @@ function CreateModal({
 
 export default function PracticeQuestionsPage() {
   const navigate = useNavigate();
-  const { courses, isLoading: coursesLoading } = useCourses();
+  const { courses } = useCourses();
   const [statusFilter, setStatusFilter] = useState<'all' | Status>('all');
   const [formatFilter, setFormatFilter] = useState<'all' | Format>('all');
   const [classFilter, setClassFilter] = useState<string>('all');
@@ -731,11 +689,11 @@ export default function PracticeQuestionsPage() {
     <div className="min-h-screen text-gray-900" style={{ backgroundColor: '#f8f9fa' }}>
       <AppTopBar activePage="Practice" />
       <div className="flex">
-        <Sidebar courses={courses} isLoading={coursesLoading} onSelect={(id) => navigate('/classes', { state: { courseId: id } })} />
-        <main className="flex-1 p-8 min-w-0">
+        <AppSidebar onSelectCourse={(id: number) => navigate('/classes', { state: { courseId: id } })} />
+        <main className="flex-1 p-4 md:p-8 min-w-0">
           <div className="flex items-start justify-between gap-4 mb-5">
             <div>
-              <h1 className="text-3xl font-extrabold text-gray-900 leading-tight">Practice Questions</h1>
+              <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 leading-tight">Practice Questions</h1>
               <p className="text-[13.5px] text-gray-500 mt-1">Generate AI practice questions from your materials · get scored feedback on every answer</p>
             </div>
             <button onClick={() => setShowCreate(true)} className="bg-[#023e8a] hover:bg-[#03045E] text-white text-sm font-semibold px-5 py-2.5 rounded-xl inline-flex items-center gap-2 transition-colors flex-shrink-0">
