@@ -223,7 +223,7 @@ export default function ProfilePage() {
     <div className="min-h-screen text-gray-900" style={{ backgroundColor: '#f8f9fa' }}>
       <AppTopBar activePage="Profile" />
 
-      <main className="max-w-3xl mx-auto px-8 py-8">
+      <main className="max-w-3xl mx-auto px-4 py-4 md:px-8 md:py-8">
 
         <nav className="flex gap-2 overflow-x-auto pb-4 mb-2">
           {[

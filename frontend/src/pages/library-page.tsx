@@ -462,7 +462,7 @@ export default function LibraryPage() {
       <div className="flex" style={{ minHeight: 'calc(100vh - 64px)' }}>
         <AppSidebar />
 
-        <main className="flex-1 px-8 py-7 min-w-0">
+        <main className="flex-1 px-4 py-5 md:px-8 md:py-7 min-w-0">
           {/* Page header */}
           <div className="flex items-end justify-between mb-2">
             <div>
@@ -553,7 +553,7 @@ export default function LibraryPage() {
                       <p className="text-sm font-semibold text-gray-900">Continue studying</p>
                       <p className="text-[11px] text-gray-400">Pick up where you left off</p>
                     </div>
-                    <button className="text-[11px] font-semibold text-[#023e8a] hover:underline">View history →</button>
+                    <button className="text-[11px] font-semibold text-[#023e8a] hover:underline inline-flex items-center min-h-[44px] md:min-h-0 px-2 md:px-0">View history →</button>
                   </div>
                   <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1" style={{ scrollbarWidth: 'thin' }}>
                     {continueItems.map(({ material, course, courseIndex }) => (

@@ -498,7 +498,7 @@ export default function MarkAssignmentsPage() {
       <AppTopBar activePage="Mark" />
       <div className="flex" style={{ minHeight: 'calc(100vh - 64px)' }}>
         <AppSidebar />
-        <main className="flex-1 px-8 py-7 min-w-0">
+        <main className="flex-1 px-4 py-5 md:px-8 md:py-7 min-w-0">
           <div className="flex items-end justify-between mb-5 flex-wrap gap-4">
             <div>
               <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase mb-1">Assignment Feedback Engine</p>

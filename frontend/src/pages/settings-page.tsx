@@ -130,7 +130,7 @@ export default function SettingsPage() {
       <div className="flex">
         <AppSidebar />
 
-        <main className="flex-1 p-8 min-w-0 max-w-[1180px]">
+        <main className="flex-1 p-4 md:p-8 min-w-0 max-w-[1180px]">
 
           <nav className="flex gap-2 overflow-x-auto pb-4 mb-2">
             {[
