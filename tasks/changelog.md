@@ -1,5 +1,58 @@
 # Changelog
 
+## Round 9: AI Tutor Chat-History Overlay (Mobile)
+*Date: 2026-05-27*
+
+Stop the inline `w-80 ↔ w-0` width-collapse from pushing the chat area sideways on mobile while preserving the desktop inline behavior. Single file: `frontend/src/pages/ai-tutor-page.tsx`.
+
+### Edits
+
+- Edit A (L401–L488) — Hoisted the chat-history `<aside>` inner JSX (header, "New chat" button, session list) into a `const chatHistoryContent = (<>…</>)` declared immediately before `return (`. JSX is byte-for-byte identical inside the fragment; only `currentCourse.code/name` became `currentCourse?.code/?.name` because the fragment is declared outside the `{currentCourse && …}` guard.
+- Edit B (L491–L525) — Replaced the single `<aside>` inside `{currentCourse && (…)}` with TWO siblings wrapped in a fragment: (1) a `hidden lg:flex` inline `<aside>` that preserves the existing `w-80 ↔ w-0` `transition-[width,opacity]` collapse; (2) a `lg:hidden absolute inset-0 z-30` wrapper containing a transparent click-catcher and a `translate-x-0 ↔ -translate-x-full` `<aside>` with `role="dialog"`, `aria-label="Chat history"`, `w-80 max-w-[85vw]`, `rounded-r-2xl`, `shadow-xl`, and a 200ms `transition-transform`. No backdrop tint. `chatHistoryContent` referenced exactly twice.
+- Edit C (L490) — Added `relative` to `<main className="relative flex-1 flex min-w-0">` so the mobile overlay's `absolute` positioning has a positioned ancestor and does not escape to the viewport.
+
+### Behavior table
+
+| Viewport | Trigger open | Layout effect |
+| --- | --- | --- |
+| `≥lg` (≥1180) | inline `<aside>` animates `w-0 → w-80` with opacity fade | chat column reflows; unchanged from Round 8 |
+| `<lg` | overlay `<aside>` slides in from left (`-translate-x-full → translate-x-0`) over the chat | chat column does NOT reflow; transparent click-catcher closes on tap |
+
+### Verification
+
+- `npx tsc --noEmit` → clean (no output).
+- `npm run lint` → 102 problems (94 errors, 8 warnings) — matches baseline; zero new.
+- `chatHistoryContent` referenced exactly twice (once per branch).
+
+### Not verified without browser
+
+- Visual confirmation that the mobile overlay slides over (not pushes) the chat column at `<1180px`.
+- Click-catcher dismiss behavior on touch devices.
+- Confirmation that the `≥lg` inline collapse animation still feels identical to Round 8.
+- Z-index interaction with AppSidebar drawer / AppTopBar overlays at `<lg` (coordinator should mutually exclude per Round 8 wiring).
+
+## Round 8: AI Tutor Surgical Fix (Icon + Coordinator)
+*Date: 2026-05-27*
+
+Tiny scope: wire the AI tutor's chat-history drawer into the Round 6 overlay coordinator and stop duplicating the AppTopBar hamburger glyph. One file: `frontend/src/pages/ai-tutor-page.tsx`.
+
+### Edits
+
+- Edit 1 (L5) — added `import { useSidebarDrawer } from '../contexts/SidebarDrawerContext';` next to the other context imports.
+- Edit 2 (L112-114) — after `[isSessionDrawerOpen, setIsSessionDrawerOpen]`, added `const { registerOverlay, closeOthers } = useSidebarDrawer();` and a `useEffect(() => registerOverlay('ai-tutor-history', () => setIsSessionDrawerOpen(false)), [registerOverlay]);` registration. The drawer now joins the mutual-exclusion group with AppSidebar drawer, AppTopBar Menu, AppTopBar Avatar, and Notes drawers.
+- Edit 3 (L506) — wrapped the chat-history trigger `onClick` to call `closeOthers('ai-tutor-history')` whenever it transitions from closed → open. Other overlays auto-close when the AI tutor history opens.
+- Edit 4 (L511) — swapped `<IconMenu />` for `<IconChevronRight />` on the same trigger. Removes the duplicate hamburger glyph next to the global AppTopBar hamburger on mobile; chevron better signals "open side panel".
+- Edit 5 (L55) — deleted the now-unused `function IconMenu()` definition.
+
+### Verification
+
+- `npx tsc --noEmit`: clean (no output).
+- `npm run lint`: 102 problems (94 errors, 8 warnings) — matches baseline. Zero new issues.
+- Hamburger grep `grep -rn 'M4 6h16M4 12h16M4 18h16' --include='*.tsx'` in `frontend/src`:
+  - `components/Navbar.tsx:189`
+  - `components/AppTopBar.tsx:124`
+  - AI tutor page no longer matches. Confirmed.
+
 ## Round 6: Practice Sidebar + Overlay Coordinator
 *Date: 2026-05-23*
 
