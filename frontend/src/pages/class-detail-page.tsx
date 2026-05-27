@@ -235,7 +235,7 @@ export default function ClassDetailPage() {
                 <span className="inline-flex items-center gap-2 text-xs font-bold tracking-widest text-[#023e8a] uppercase bg-[#023e8a]/10 px-2.5 py-1 rounded-full">
                   <IconBook /> {course.code}
                 </span>
-                <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 mt-3">{course.name}</h1>
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-gray-900 mt-3">{course.name}</h1>
                 <p className="text-sm text-gray-500 mt-1">{course.university} · Semester {course.semester}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 flex-shrink-0">

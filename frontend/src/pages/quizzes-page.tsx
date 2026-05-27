@@ -397,12 +397,12 @@ export default function QuizzesPage() {
       <AppTopBar activePage="Quiz" />
       <div className="flex">
         <AppSidebar />
-        <main className="flex-1 p-8 min-w-0 max-w-[1400px]">
+        <main className="flex-1 p-4 md:p-8 min-w-0 max-w-[1400px]">
 
           {/* Header */}
           <div className="flex items-center justify-between flex-wrap gap-5 mb-6">
             <div>
-              <h1 className="text-3xl font-extrabold tracking-tight">Quizzes</h1>
+              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">Quizzes</h1>
               <p className="text-sm text-gray-500 mt-1.5">
                 Pick a processed material and the AI Tutor will generate a multiple choice quiz from it.
               </p>

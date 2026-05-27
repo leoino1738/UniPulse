@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppTopBar from '../components/AppTopBar';
 import AppSidebar from '../components/AppSidebar';
+import { useSidebarDrawer } from '../contexts/SidebarDrawerContext';
 import { useCourses, useCourseMaterials } from '../hooks/useCourses';
 import {
   generateNotesForMaterial,
@@ -134,6 +135,7 @@ const IconArrowRight = () => <svg className="w-3.5 h-3.5" fill="none" viewBox="0
 const IconRefresh = () => <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>;
 const IconExport = () => <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" /></svg>;
 const IconNotesLg = () => <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></svg>;
+const IconList = () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M8 6h13M8 12h13M8 18h13" /><circle cx="3.5" cy="6" r="1.2" fill="currentColor" /><circle cx="3.5" cy="12" r="1.2" fill="currentColor" /><circle cx="3.5" cy="18" r="1.2" fill="currentColor" /></svg>;
 
 const TBBold = () => <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path d="M7 5h7a3.5 3.5 0 0 1 0 7H7zM7 12h8.5a3.5 3.5 0 0 1 0 7H7z" /></svg>;
 const TBItalic = () => <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M19 4h-9M14 20H5M15 4L9 20" /></svg>;
@@ -222,6 +224,7 @@ function AIPanel({
   onAskTutor,
   onRegenerate,
   isResetting,
+  variant = 'inline',
 }: {
   note: Note;
   collapsed: boolean;
@@ -229,8 +232,10 @@ function AIPanel({
   onAskTutor: () => void;
   onRegenerate: () => void;
   isResetting: boolean;
+  variant?: 'inline' | 'drawer';
 }) {
-  if (collapsed) {
+  // Collapsed icon rail is desktop-only behavior; ignored in drawer variant.
+  if (collapsed && variant === 'inline') {
     return (
       <aside className="border-l border-gray-100 bg-white flex flex-col items-center py-4 gap-3 w-14 flex-shrink-0">
         <button onClick={onToggle} className="w-9 h-9 rounded-lg border border-gray-200 hover:border-[#023e8a] hover:text-[#023e8a] text-gray-500 flex items-center justify-center"><IconChevronLeft /></button>
@@ -239,8 +244,12 @@ function AIPanel({
     );
   }
   const canRegenerate = note.material_id !== null;
+  const asideClass =
+    variant === 'drawer'
+      ? 'w-full h-full bg-white flex flex-col'
+      : 'w-[340px] flex-shrink-0 border-l border-gray-100 bg-white flex flex-col';
   return (
-    <aside className="w-[340px] flex-shrink-0 border-l border-gray-100 bg-white flex flex-col">
+    <aside className={asideClass}>
       <div className="flex items-center justify-between px-5 pt-4 pb-1">
         <h3 className="font-extrabold text-[15px] tracking-tight inline-flex items-center gap-2">
           <span className="text-[#023e8a]"><IconSparkle /></span>
@@ -433,6 +442,14 @@ export default function NotesPage() {
   const [sortBy, setSortBy] = useState<'recent' | 'alpha'>('recent');
   const [search, setSearch] = useState('');
   const [aiCollapsed, setAiCollapsed] = useState(false);
+  const [isNotesListDrawerOpen, setIsNotesListDrawerOpen] = useState(false);
+  const [isAISummaryDrawerOpen, setIsAISummaryDrawerOpen] = useState(false);
+  const { registerOverlay, closeOthers } = useSidebarDrawer();
+
+  // Round 6, Step 15c: register both page-scoped drawers with the
+  // overlay coordinator. Each registration only closes its own state.
+  useEffect(() => registerOverlay('notes-list', () => setIsNotesListDrawerOpen(false)), [registerOverlay]);
+  useEffect(() => registerOverlay('notes-ai',   () => setIsAISummaryDrawerOpen(false)), [registerOverlay]);
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
@@ -517,7 +534,32 @@ export default function NotesPage() {
     setSelectedId(id);
     setIsNewNote(false);
     setSaveStatus('idle');
+    // Auto-close the notes-list drawer when a note is picked (mirrors Round 1
+    // AppSidebar close-on-nav). Safe to always run; no-op if already closed.
+    setIsNotesListDrawerOpen(false);
   }, []);
+
+  // Body scroll-lock + Escape close for the page-scoped drawers.
+  // Mirrors the Round 1 SidebarDrawerContext idiom, kept local because these
+  // drawers are page-scoped (not app-wide) and don't need to be reusable.
+  const anyDrawerOpen = isNotesListDrawerOpen || isAISummaryDrawerOpen;
+  useEffect(() => {
+    if (!anyDrawerOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [anyDrawerOpen]);
+  useEffect(() => {
+    if (!anyDrawerOpen) return;
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return;
+      // Close whichever is open; if both, close both.
+      setIsNotesListDrawerOpen(false);
+      setIsAISummaryDrawerOpen(false);
+    }
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [anyDrawerOpen]);
 
   const saveNewNote = () => {
     const bodyEl = document.getElementById('notes-editor-body');
@@ -668,6 +710,68 @@ export default function NotesPage() {
     return { text: note?.updatedAt ? `Saved · ${relativeLabel(note.updatedAt)}` : 'Saved', cls: 'text-green-600', dot: 'bg-green-600' };
   })();
 
+  // Notes-list JSX hoisted into a single `const` so we can render it in two
+  // positions (inline column at md+ / inside the left drawer at <md) without
+  // duplicating filter/search/list logic. Single source of truth.
+  const notesListContent = (
+    <>
+      <div className="p-3.5 border-b border-gray-100 flex flex-col gap-2.5">
+        <div className="flex items-center gap-2 px-3 h-9 bg-gray-50 border border-gray-200 rounded-lg text-gray-400">
+          <IconSearch />
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search notes…"
+            className="flex-1 bg-transparent outline-none text-[13px] text-gray-900 placeholder-gray-400"
+          />
+        </div>
+        <div className="flex gap-2">
+          <select
+            value={classFilter}
+            onChange={e => setClassFilter(e.target.value)}
+            className="flex-1 h-8 px-2.5 pr-7 border border-gray-200 rounded-lg text-[12px] font-semibold text-gray-600 bg-white cursor-pointer"
+          >
+            <option value="all">All classes</option>
+            {Array.from(new Set(notes.map((n: Note) => n.classCode).filter(Boolean))).map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <select
+            value={sortBy}
+            onChange={e => setSortBy(e.target.value as 'recent' | 'alpha')}
+            className="flex-1 h-8 px-2.5 pr-7 border border-gray-200 rounded-lg text-[12px] font-semibold text-gray-600 bg-white cursor-pointer"
+          >
+            <option value="recent">Most recent</option>
+            <option value="alpha">Alphabetical</option>
+          </select>
+        </div>
+      </div>
+      <div className="flex-1 overflow-y-auto p-2">
+        {isListLoading ? (
+          <div className="space-y-2 p-2">
+            {[0, 1, 2].map(i => (
+              <div key={i} className="h-16 rounded-xl bg-gray-100 animate-pulse" />
+            ))}
+          </div>
+        ) : listError ? (
+          <p className="text-center text-xs text-red-500 py-8 px-3">{listError}</p>
+        ) : visibleNotes.length === 0 ? (
+          <div className="text-center text-xs text-gray-400 py-8 px-3">
+            <p className="mb-2">No notes yet</p>
+            <button
+              onClick={() => setShowGenerateModal(true)}
+              className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#023e8a] hover:underline"
+            >
+              <IconSparkle /> Generate from a material
+            </button>
+          </div>
+        ) : (
+          visibleNotes.map(n => (
+            <NoteRow key={n.id} note={n} active={!isNewNote && selectedId === n.id} onSelect={() => selectNote(n.id)} />
+          ))
+        )}
+      </div>
+    </>
+  );
+
   return (
     <div className="min-h-screen text-gray-900 overflow-hidden" style={{ backgroundColor: '#f8f9fa', height: '100vh' }}>
       <AppTopBar activePage="Notes" />
@@ -677,11 +781,24 @@ export default function NotesPage() {
 
         <main className="flex-1 flex flex-col min-w-0">
           <div className="flex items-center justify-between px-7 py-4 border-b border-gray-100 bg-white flex-shrink-0">
-            <div>
-              <h1 className="text-[22px] font-extrabold tracking-tight">Notes</h1>
-              <p className="text-[12px] text-gray-500 mt-0.5">
-                {isListLoading ? 'Loading notes…' : `${notes.length} note${notes.length === 1 ? '' : 's'}`}
-              </p>
+            <div className="flex items-center gap-2 min-w-0">
+              {/* Notes-list drawer trigger — only on <md, where the inline list
+                  is hidden. Lives in the page header so it's reachable from
+                  every editor state (note view, new-note, EmptyEditor). */}
+              <button
+                type="button"
+                onClick={() => { closeOthers('notes-list'); setIsNotesListDrawerOpen(true); }}
+                aria-label="Open notes list"
+                className="lg:hidden min-h-[44px] min-w-[44px] -ml-2 rounded-lg text-gray-700 hover:text-[#023e8a] hover:bg-gray-100 inline-flex items-center justify-center"
+              >
+                <IconList />
+              </button>
+              <div className="min-w-0">
+                <h1 className="text-[22px] font-extrabold tracking-tight">Notes</h1>
+                <p className="text-[12px] text-gray-500 mt-0.5">
+                  {isListLoading ? 'Loading notes…' : `${notes.length} note${notes.length === 1 ? '' : 's'}`}
+                </p>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -700,62 +817,11 @@ export default function NotesPage() {
           </div>
 
           <div className="flex flex-1 min-h-0">
-            {/* Notes list */}
-            <section className="w-[340px] flex-shrink-0 border-r border-gray-100 bg-white flex flex-col">
-              <div className="p-3.5 border-b border-gray-100 flex flex-col gap-2.5">
-                <div className="flex items-center gap-2 px-3 h-9 bg-gray-50 border border-gray-200 rounded-lg text-gray-400">
-                  <IconSearch />
-                  <input
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    placeholder="Search notes…"
-                    className="flex-1 bg-transparent outline-none text-[13px] text-gray-900 placeholder-gray-400"
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <select
-                    value={classFilter}
-                    onChange={e => setClassFilter(e.target.value)}
-                    className="flex-1 h-8 px-2.5 pr-7 border border-gray-200 rounded-lg text-[12px] font-semibold text-gray-600 bg-white cursor-pointer"
-                  >
-                    <option value="all">All classes</option>
-                    {Array.from(new Set(notes.map((n: Note) => n.classCode).filter(Boolean))).map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                  <select
-                    value={sortBy}
-                    onChange={e => setSortBy(e.target.value as 'recent' | 'alpha')}
-                    className="flex-1 h-8 px-2.5 pr-7 border border-gray-200 rounded-lg text-[12px] font-semibold text-gray-600 bg-white cursor-pointer"
-                  >
-                    <option value="recent">Most recent</option>
-                    <option value="alpha">Alphabetical</option>
-                  </select>
-                </div>
-              </div>
-              <div className="flex-1 overflow-y-auto p-2">
-                {isListLoading ? (
-                  <div className="space-y-2 p-2">
-                    {[0, 1, 2].map(i => (
-                      <div key={i} className="h-16 rounded-xl bg-gray-100 animate-pulse" />
-                    ))}
-                  </div>
-                ) : listError ? (
-                  <p className="text-center text-xs text-red-500 py-8 px-3">{listError}</p>
-                ) : visibleNotes.length === 0 ? (
-                  <div className="text-center text-xs text-gray-400 py-8 px-3">
-                    <p className="mb-2">No notes yet</p>
-                    <button
-                      onClick={() => setShowGenerateModal(true)}
-                      className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#023e8a] hover:underline"
-                    >
-                      <IconSparkle /> Generate from a material
-                    </button>
-                  </div>
-                ) : (
-                  visibleNotes.map(n => (
-                    <NoteRow key={n.id} note={n} active={!isNewNote && selectedId === n.id} onSelect={() => selectNote(n.id)} />
-                  ))
-                )}
-              </div>
+            {/* Notes list — single source of truth, rendered inline at md+ and
+                inside a drawer overlay at <md. */}
+            {/* Inline notes list (md+) */}
+            <section className="hidden lg:flex w-[340px] flex-shrink-0 border-r border-gray-100 bg-white flex-col">
+              {notesListContent}
             </section>
 
             {/* Editor */}
@@ -787,7 +853,7 @@ export default function NotesPage() {
                     id="notes-editor-body"
                     contentEditable
                     suppressContentEditableWarning
-                    className="flex-1 overflow-y-auto px-7 py-6 outline-none text-[15px] leading-relaxed text-gray-800 [&_h2]:text-[22px] [&_h2]:font-bold [&_h2]:tracking-tight [&_h2]:mt-6 [&_h2]:mb-2.5 [&_h2]:text-gray-900 [&_h3]:text-[17px] [&_h3]:font-bold [&_h3]:tracking-tight [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-gray-900 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-3.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-3.5 [&_li]:my-1 [&_code]:bg-gray-100 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-[13.5px] [&_code]:text-[#023e8a] [&_code]:font-mono [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:px-4 [&_pre]:py-3.5 [&_pre]:rounded-xl [&_pre]:my-3.5 [&_pre]:overflow-x-auto [&_pre]:text-[13px] [&_pre]:font-mono [&_pre_code]:bg-transparent [&_pre_code]:text-inherit [&_pre_code]:px-0 [&_blockquote]:border-l-[3px] [&_blockquote]:border-[#023e8a] [&_blockquote]:pl-3.5 [&_blockquote]:my-3.5 [&_blockquote]:italic [&_blockquote]:text-gray-500 [&_strong]:font-bold [&_strong]:text-gray-900"
+                    className="flex-1 overflow-y-auto px-7 py-6 outline-none text-[15px] leading-relaxed text-gray-800 max-w-prose w-full [&_h2]:text-[22px] [&_h2]:font-bold [&_h2]:tracking-tight [&_h2]:mt-6 [&_h2]:mb-2.5 [&_h2]:text-gray-900 [&_h3]:text-[17px] [&_h3]:font-bold [&_h3]:tracking-tight [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-gray-900 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-3.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-3.5 [&_li]:my-1 [&_code]:bg-gray-100 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-[13.5px] [&_code]:text-[#023e8a] [&_code]:font-mono [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:px-4 [&_pre]:py-3.5 [&_pre]:rounded-xl [&_pre]:my-3.5 [&_pre]:overflow-x-auto [&_pre]:text-[13px] [&_pre]:font-mono [&_pre_code]:bg-transparent [&_pre_code]:text-inherit [&_pre_code]:px-0 [&_blockquote]:border-l-[3px] [&_blockquote]:border-[#023e8a] [&_blockquote]:pl-3.5 [&_blockquote]:my-3.5 [&_blockquote]:italic [&_blockquote]:text-gray-500 [&_strong]:font-bold [&_strong]:text-gray-900"
                   />
                   <div className="flex items-center justify-between px-7 py-2.5 border-t border-gray-100 bg-gray-50/40 text-[11.5px] text-gray-400 font-medium">
                     <span className="inline-flex items-center gap-1.5 text-green-600">
@@ -835,6 +901,18 @@ export default function NotesPage() {
                       <IconShare /> Share
                     </button>
                     <button className="h-7 w-7 rounded-md text-red-600 hover:bg-red-50 inline-flex items-center justify-center"><IconTrash /></button>
+                    {/* AI summary drawer trigger — only on <lg, where the
+                        inline AIPanel column is hidden. Mirrors the panel's
+                        existing collapse-toggle chevron. */}
+                    <button
+                      type="button"
+                      onClick={() => { closeOthers('notes-ai'); setIsAISummaryDrawerOpen(true); }}
+                      aria-label="Open AI summary"
+                      title="AI summary"
+                      className="lg:hidden h-7 px-2.5 rounded-md text-[11.5px] font-semibold text-[#023e8a] hover:bg-[#023e8a]/[0.06] inline-flex items-center gap-1.5"
+                    >
+                      <IconSparkle /> AI
+                    </button>
                   </div>
 
                   <input
@@ -854,7 +932,7 @@ export default function NotesPage() {
                     suppressContentEditableWarning
                     onInput={handleEditorInput}
                     dangerouslySetInnerHTML={{ __html: note.body }}
-                    className="flex-1 overflow-y-auto px-7 py-6 outline-none text-[15px] leading-relaxed text-gray-800 [&_h2]:text-[22px] [&_h2]:font-bold [&_h2]:tracking-tight [&_h2]:mt-6 [&_h2]:mb-2.5 [&_h2]:text-gray-900 [&_h3]:text-[17px] [&_h3]:font-bold [&_h3]:tracking-tight [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-gray-900 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-3.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-3.5 [&_li]:my-1 [&_code]:bg-gray-100 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-[13.5px] [&_code]:text-[#023e8a] [&_code]:font-mono [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:px-4 [&_pre]:py-3.5 [&_pre]:rounded-xl [&_pre]:my-3.5 [&_pre]:overflow-x-auto [&_pre]:text-[13px] [&_pre]:font-mono [&_pre_code]:bg-transparent [&_pre_code]:text-inherit [&_pre_code]:px-0 [&_blockquote]:border-l-[3px] [&_blockquote]:border-[#023e8a] [&_blockquote]:pl-3.5 [&_blockquote]:my-3.5 [&_blockquote]:italic [&_blockquote]:text-gray-500 [&_strong]:font-bold [&_strong]:text-gray-900"
+                    className="flex-1 overflow-y-auto px-7 py-6 outline-none text-[15px] leading-relaxed text-gray-800 max-w-prose w-full [&_h2]:text-[22px] [&_h2]:font-bold [&_h2]:tracking-tight [&_h2]:mt-6 [&_h2]:mb-2.5 [&_h2]:text-gray-900 [&_h3]:text-[17px] [&_h3]:font-bold [&_h3]:tracking-tight [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-gray-900 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-3.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-3.5 [&_li]:my-1 [&_code]:bg-gray-100 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-[13.5px] [&_code]:text-[#023e8a] [&_code]:font-mono [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:px-4 [&_pre]:py-3.5 [&_pre]:rounded-xl [&_pre]:my-3.5 [&_pre]:overflow-x-auto [&_pre]:text-[13px] [&_pre]:font-mono [&_pre_code]:bg-transparent [&_pre_code]:text-inherit [&_pre_code]:px-0 [&_blockquote]:border-l-[3px] [&_blockquote]:border-[#023e8a] [&_blockquote]:pl-3.5 [&_blockquote]:my-3.5 [&_blockquote]:italic [&_blockquote]:text-gray-500 [&_strong]:font-bold [&_strong]:text-gray-900"
                   />
 
                   <div className="flex items-center justify-between px-7 py-2.5 border-t border-gray-100 bg-gray-50/40 text-[11.5px] text-gray-400 font-medium">
@@ -867,18 +945,86 @@ export default function NotesPage() {
               )}
             </section>
 
+            {/* AI summary inline column — lg+ only. Below lg it renders inside
+                the right drawer overlay (see below). */}
             {note && (
-              <AIPanel
-                note={note}
-                collapsed={aiCollapsed}
-                onToggle={() => setAiCollapsed(v => !v)}
-                onAskTutor={() => navigate('/ai-tutor', { state: { noteId: note.id, noteTitle: note.title } })}
-                onRegenerate={handleRegenerate}
-                isResetting={isResetting}
-              />
+              <div className="hidden lg:flex">
+                <AIPanel
+                  note={note}
+                  collapsed={aiCollapsed}
+                  onToggle={() => setAiCollapsed(v => !v)}
+                  onAskTutor={() => navigate('/ai-tutor', { state: { noteId: note.id, noteTitle: note.title } })}
+                  onRegenerate={handleRegenerate}
+                  isResetting={isResetting}
+                />
+              </div>
             )}
           </div>
         </main>
+      </div>
+
+      {/* Mobile/tablet drawers — page-scoped overlays. Positioned with
+          top-16 (= AppTopBar 64px) + bottom-0 so they sit BELOW the topbar,
+          consistent with the calc(100vh - 64px) container behind them.
+          z-40 matches the Round 1 AppSidebar drawer. */}
+
+      {/* Left drawer: notes list (only mounts/shows on <md). */}
+      <div
+        className={`lg:hidden fixed left-0 right-0 top-16 bottom-0 z-40 ${isNotesListDrawerOpen ? '' : 'pointer-events-none'}`}
+        aria-hidden={!isNotesListDrawerOpen}
+      >
+        <div
+          onClick={() => setIsNotesListDrawerOpen(false)}
+          className={`absolute inset-0 bg-gray-900/40 transition-opacity duration-150 ${isNotesListDrawerOpen ? 'opacity-100' : 'opacity-0'}`}
+        />
+        <aside
+          className={`absolute left-0 top-0 bottom-0 w-[340px] max-w-[85%] bg-white border-r border-gray-100 rounded-r-2xl shadow-xl flex flex-col transition-transform duration-200 ease-out ${isNotesListDrawerOpen ? 'translate-x-0' : '-translate-x-full'}`}
+          role="dialog"
+          aria-label="Notes list"
+        >
+          <div className="flex items-center justify-between px-3.5 pt-3">
+            <span className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">Notes</span>
+            <button
+              type="button"
+              onClick={() => setIsNotesListDrawerOpen(false)}
+              aria-label="Close notes list"
+              className="min-h-[44px] min-w-[44px] -mr-2 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 inline-flex items-center justify-center"
+            >
+              <IconChevronLeft />
+            </button>
+          </div>
+          {notesListContent}
+        </aside>
+      </div>
+
+      {/* Right drawer: AI summary (only mounts/shows on <lg). */}
+      <div
+        className={`lg:hidden fixed left-0 right-0 top-16 bottom-0 z-40 ${isAISummaryDrawerOpen ? '' : 'pointer-events-none'}`}
+        aria-hidden={!isAISummaryDrawerOpen}
+      >
+        <div
+          onClick={() => setIsAISummaryDrawerOpen(false)}
+          className={`absolute inset-0 bg-gray-900/40 transition-opacity duration-150 ${isAISummaryDrawerOpen ? 'opacity-100' : 'opacity-0'}`}
+        />
+        <aside
+          className={`absolute right-0 top-0 bottom-0 w-[340px] max-w-[85%] bg-white border-l border-gray-100 rounded-l-2xl shadow-xl flex flex-col transition-transform duration-200 ease-out ${isAISummaryDrawerOpen ? 'translate-x-0' : 'translate-x-full'}`}
+          role="dialog"
+          aria-label="AI summary"
+        >
+          {note ? (
+            <AIPanel
+              note={note}
+              collapsed={false}
+              onToggle={() => setIsAISummaryDrawerOpen(false)}
+              onAskTutor={() => { setIsAISummaryDrawerOpen(false); navigate('/ai-tutor', { state: { noteId: note.id, noteTitle: note.title } }); }}
+              onRegenerate={handleRegenerate}
+              isResetting={isResetting}
+              variant="drawer"
+            />
+          ) : (
+            <div className="p-5 text-[12px] text-gray-400">Select a note to see its AI summary.</div>
+          )}
+        </aside>
       </div>
 
       {showGenerateModal && (

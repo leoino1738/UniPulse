@@ -210,10 +210,10 @@ export default function CalendarPage() {
       <div className="flex">
         <AppSidebar />
 
-        <main className="flex-1 p-8 min-w-0 max-w-[1400px]">
+        <main className="flex-1 p-4 md:p-8 min-w-0 max-w-[1400px]">
           <div className="flex items-center justify-between gap-4 flex-wrap mb-5">
             <div>
-              <h1 className="text-3xl font-extrabold tracking-tight">Calendar</h1>
+              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">Calendar</h1>
               <p className="text-sm text-gray-500 mt-1">{monthLabel} · {events.length} events total</p>
             </div>
             <button

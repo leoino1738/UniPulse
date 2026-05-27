@@ -116,7 +116,7 @@ function WeakTopicsCard({ weakTopics }: { weakTopics: DashboardStats["weak_topic
                 <p className="text-sm font-medium text-gray-900 truncate">{t.topic}</p>
                 <p className="text-[11px] text-gray-400">{t.course_code} · {t.accuracy}% avg</p>
               </div>
-              <Link to="/quizzes" className="text-[11px] font-semibold text-[#023e8a] hover:underline flex-shrink-0">Practice →</Link>
+              <Link to="/quizzes" className="text-[11px] font-semibold text-[#023e8a] hover:underline flex-shrink-0 inline-flex items-center min-h-[44px] md:min-h-0 px-2 md:px-0">Practice →</Link>
             </div>
           ))}
         </div>
@@ -149,7 +149,7 @@ function StudyGoalsSection({ goals, courses, onToggle, onDelete, onAdd }: {
           <p className="text-sm font-semibold text-gray-900">This week's study goals</p>
           <p className="text-xs text-gray-400">{doneCount} of {goals.length} complete{goals.length === 0 ? " · add your first goal below" : ""}</p>
         </div>
-        <button onClick={() => setAdding(a => !a)} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#023e8a] hover:underline"><IconPlus /> Add goal</button>
+        <button onClick={() => setAdding(a => !a)} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#023e8a] hover:underline min-h-[44px] md:min-h-0 px-2 md:px-0"><IconPlus /> Add goal</button>
       </div>
       {adding && (
         <div className="flex items-center gap-2 mb-4 p-3 rounded-xl bg-gray-50 border border-gray-100">
@@ -168,7 +168,7 @@ function StudyGoalsSection({ goals, courses, onToggle, onDelete, onAdd }: {
       {goals.length === 0 && !adding ? (
         <p className="text-xs text-gray-400 text-center py-6">No goals yet. Add one to track your week.</p>
       ) : (
-        <div className="grid grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {goals.map(g => {
             const course = courses.find(c => c.id === g.course_id);
             const color = course ? COURSE_COLORS[courses.indexOf(course) % COURSE_COLORS.length] : "#64748b";
@@ -237,14 +237,14 @@ export default function DashboardPage() {
       <div className="flex">
         <AppSidebar selectedCourseId={selectedCourseId} onSelectCourse={setSelectedCourseId}
           onCourseCreated={(course: Course) => { setCourses(prev => [...prev, course]); setSelectedCourseId(course.id); }} />
-        <main className="flex-1 p-8 min-w-0">
+        <main className="flex-1 p-4 md:p-8 min-w-0">
           <section className="rounded-3xl p-7 mb-6 text-white relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #03045E 0%, #023e8a 55%, #006AA3 100%)' }}>
             <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full opacity-20" style={{ background: 'radial-gradient(circle, #A5E6F3, transparent 70%)' }} />
             <div className="absolute right-20 bottom-4 w-32 h-32 rounded-full opacity-10" style={{ background: 'radial-gradient(circle, #fff, transparent 70%)' }} />
             <div className="relative flex items-center justify-between gap-6">
               <div>
                 <p className="text-xs font-semibold tracking-widest opacity-70 uppercase mb-2">{(() => { const h = new Date().getHours(); return h < 12 ? `Good morning, ${firstName} ☀️` : h < 17 ? `Good afternoon, ${firstName} ☀️` : h < 21 ? `Good evening, ${firstName} 🌙` : `Good night, ${firstName} 🌝`; })()}</p>
-                <h1 className="text-3xl font-extrabold leading-tight">Let's keep the {streakCount}-day streak going.</h1>
+                <h1 className="text-2xl md:text-3xl font-extrabold leading-tight">Let's keep the {streakCount}-day streak going.</h1>
                 <p className="text-sm opacity-80 mt-2 max-w-md">You've completed {goals.filter(g => g.done).length} of {goals.length} study goals this week.</p>
                 <div className="flex items-center gap-5 mt-5">
                   <div><p className="text-[10px] font-semibold tracking-widest opacity-60 uppercase">Today</p><p className="text-xl font-extrabold mt-0.5">{courses.length} classes</p></div>
@@ -268,7 +268,7 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          <section className="grid grid-cols-5 gap-3 mb-6">
+          <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
             {[
               { icon: <IconUpload />, label: 'Upload file',       desc: 'PDF, slides, video',  color: '#023e8a', to: '/materials' },
               { icon: <IconChat />,   label: 'Ask AI tutor',      desc: '24/7 context-aware',  color: '#006AA3', to: '/ai-tutor'  },
@@ -286,8 +286,8 @@ export default function DashboardPage() {
             ))}
           </section>
 
-          <section className="grid grid-cols-5 gap-5 mb-6">
-            <div className="col-span-3 rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
+          <section className="grid grid-cols-1 lg:grid-cols-5 gap-5 mb-6">
+            <div className="lg:col-span-3 rounded-2xl bg-white border border-gray-100 shadow-sm p-5">
               <div className="mb-3">
                 <p className="text-sm font-semibold text-gray-900">Today's upload</p>
                 <p className="text-xs text-gray-400">Drop lecture slides or recordings — we'll process them while you study</p>
@@ -297,7 +297,7 @@ export default function DashboardPage() {
                 {materials.length === 0 ? (
                   <p className="text-xs text-gray-400 text-center py-4">No materials yet. Upload a file above.</p>
                 ) : (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {materials.map(m => (
                       <div key={m.id} className="card-hover bg-white rounded-xl border border-gray-100 shadow-sm p-4">
                         <div className="flex items-start justify-between gap-3 mb-3">
@@ -314,7 +314,7 @@ export default function DashboardPage() {
                 )}
               </div>
             </div>
-            <div className="col-span-2">
+            <div className="lg:col-span-2">
               <div onClick={() => navigate('/ai-tutor')} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && navigate('/ai-tutor')}
                 className="rounded-2xl overflow-hidden relative cursor-pointer hover:shadow-xl hover:-translate-y-0.5 transition-all h-full"
                 style={{ background: 'linear-gradient(135deg, #03045E 0%, #006AA3 60%, #0099B8 100%)' }}>
@@ -340,7 +340,7 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          <section className="grid grid-cols-3 gap-5 mb-6">
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
             <ScoreTrendCard scoreTrend={stats?.score_trend ?? []} avgScore={stats?.avg_score ?? null} />
             <WeakTopicsCard weakTopics={stats?.weak_topics ?? []} />
             <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-5">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AppSidebar from '../components/AppSidebar';
 import AppTopBar from '../components/AppTopBar';
+import { useSidebarDrawer } from '../contexts/SidebarDrawerContext';
 import { useCourses } from '../hooks/useCourses';
 import {
   chatWithTutor,
@@ -51,7 +52,6 @@ function IconTarget() { return <svg className="w-4 h-4" fill="none" viewBox="0 0
 function IconPlus() { return <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>; }
 function IconChevronRight() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>; }
 function IconSettings() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.108 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.272-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.929-.78.165-.398.143-.854-.107-1.204l-.527-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>; }
-function IconMenu() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>; }
 function IconSend() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" /></svg>; }
 function IconFile() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" /></svg>; }
 function IconTrash() { return <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>; }
@@ -109,6 +109,9 @@ export default function AITutorPage() {
   const [isSending, setIsSending] = useState(false);
   const [isLoadingSession, setIsLoadingSession] = useState(false);
   const [isSessionDrawerOpen, setIsSessionDrawerOpen] = useState(false);
+  const { registerOverlay, closeOthers } = useSidebarDrawer();
+
+  useEffect(() => registerOverlay('ai-tutor-history', () => setIsSessionDrawerOpen(false)), [registerOverlay]);
   const [deletingSessionId, setDeletingSessionId] = useState<number | null>(null);
   const [pendingAttachment, setPendingAttachment] = useState<TutorAttachment | null>(null);
   const [pendingAttachmentLabel, setPendingAttachmentLabel] = useState<string | null>(null);
@@ -395,6 +398,95 @@ export default function AITutorPage() {
   const introVisible = messages.length === 0;
   const canSend = Boolean(currentCourse) && !isSending && !isLoadingSession && (inputValue.trim().length > 0 || pendingAttachment);
 
+  const chatHistoryContent = (
+    <>
+      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-gray-900">Chat history</p>
+          <p className="text-[11px] text-gray-500 truncate">
+            {currentCourse?.code} · {currentCourse?.name}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsSessionDrawerOpen(false)}
+          className="w-8 h-8 rounded-lg text-gray-500 hover:bg-gray-50 flex items-center justify-center"
+          aria-label="Close chat history"
+        >
+          ×
+        </button>
+      </div>
+      <div className="p-3 border-b border-gray-100">
+        <button
+          type="button"
+          onClick={() => void startNewSession()}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#023e8a] px-3 py-2 text-sm font-semibold text-white hover:bg-[#023e8a]/90"
+        >
+          <IconPlus /> New chat
+        </button>
+      </div>
+      <div className="flex-1 overflow-auto p-3 space-y-2">
+        {sessionSummaries.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-gray-200 p-4 text-sm text-gray-500">
+            No saved chats yet for this class.
+          </div>
+        ) : (
+          sessionSummaries.map((session) => {
+            const isActive = session.id === selectedSessionId;
+            return (
+              <div
+                key={session.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => void openSession(session.id)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    void openSession(session.id);
+                  }
+                }}
+                className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                  isActive
+                    ? 'border-[#023e8a] bg-[#023e8a]/[0.04]'
+                    : 'border-gray-100 bg-white hover:border-gray-200 hover:bg-gray-50'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-gray-900 truncate">{session.title}</p>
+                    <p className="text-[11px] text-gray-500 capitalize">
+                      {session.style} · {session.message_count} messages
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <span className="text-[11px] text-gray-400">
+                      {new Date(session.last_message_at).toLocaleDateString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void removeSession(session.id);
+                      }}
+                      disabled={deletingSessionId === session.id}
+                      className="rounded-md px-2 py-1 text-[11px] font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
+                      aria-label={`Delete ${session.title}`}
+                    >
+                      {deletingSessionId === session.id ? 'Deleting...' : 'Delete'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </>
+  );
+
   return (
     <div className="min-h-screen text-gray-900" style={{ backgroundColor: '#f8f9fa' }}>
       <AppTopBar activePage="AI Tutor" />
@@ -402,100 +494,40 @@ export default function AITutorPage() {
       <div className="flex" style={{ height: 'calc(100vh - 64px)' }}>
         <AppSidebar selectedCourseId={selectedCourseId} onSelectCourse={setSelectedCourseId} />
 
-        <main className="flex-1 flex min-w-0">
+        <main className="relative flex-1 flex min-w-0">
           {currentCourse && (
-            <aside
-              className={`overflow-hidden bg-white shadow-sm flex flex-col flex-shrink-0 transition-[width,opacity] duration-300 ease-in-out ${
-                isSessionDrawerOpen
-                  ? 'w-80 max-w-[85vw] opacity-100 border-r border-gray-100'
-                  : 'w-0 opacity-0 pointer-events-none border-r-0'
-              }`}
-            >
-              <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-gray-900">Chat history</p>
-                  <p className="text-[11px] text-gray-500 truncate">
-                    {currentCourse.code} · {currentCourse.name}
-                  </p>
-                </div>
-                <button
-                  type="button"
+            <>
+              {/* Desktop (≥lg): inline width-collapse, unchanged behavior */}
+              <aside
+                className={`hidden lg:flex overflow-hidden bg-white shadow-sm flex-col flex-shrink-0 transition-[width,opacity] duration-300 ease-in-out ${
+                  isSessionDrawerOpen
+                    ? 'w-80 opacity-100 border-r border-gray-100'
+                    : 'w-0 opacity-0 pointer-events-none border-r-0'
+                }`}
+              >
+                {chatHistoryContent}
+              </aside>
+
+              {/* Mobile (<lg): translate-x overlay, no backdrop tint */}
+              <div
+                className={`lg:hidden absolute left-0 right-0 top-0 bottom-0 z-30 ${isSessionDrawerOpen ? '' : 'pointer-events-none'}`}
+                aria-hidden={!isSessionDrawerOpen}
+              >
+                <div
                   onClick={() => setIsSessionDrawerOpen(false)}
-                  className="w-8 h-8 rounded-lg text-gray-500 hover:bg-gray-50 flex items-center justify-center"
-                  aria-label="Close chat history"
+                  className={`absolute inset-0 ${isSessionDrawerOpen ? '' : 'pointer-events-none'}`}
+                />
+                <aside
+                  role="dialog"
+                  aria-label="Chat history"
+                  className={`absolute left-0 top-0 bottom-0 w-80 max-w-[85vw] bg-white border-r border-gray-100 rounded-r-2xl shadow-xl flex flex-col transition-transform duration-200 ease-out ${
+                    isSessionDrawerOpen ? 'translate-x-0' : '-translate-x-full'
+                  }`}
                 >
-                  ×
-                </button>
+                  {chatHistoryContent}
+                </aside>
               </div>
-              <div className="p-3 border-b border-gray-100">
-                <button
-                  type="button"
-                  onClick={() => void startNewSession()}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#023e8a] px-3 py-2 text-sm font-semibold text-white hover:bg-[#023e8a]/90"
-                >
-                  <IconPlus /> New chat
-                </button>
-              </div>
-              <div className="flex-1 overflow-auto p-3 space-y-2">
-                {sessionSummaries.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-gray-200 p-4 text-sm text-gray-500">
-                    No saved chats yet for this class.
-                  </div>
-                ) : (
-                  sessionSummaries.map((session) => {
-                    const isActive = session.id === selectedSessionId;
-                    return (
-                      <div
-                        key={session.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => void openSession(session.id)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault();
-                            void openSession(session.id);
-                          }
-                        }}
-                        className={`w-full rounded-xl border p-3 text-left transition-colors ${
-                          isActive
-                            ? 'border-[#023e8a] bg-[#023e8a]/[0.04]'
-                            : 'border-gray-100 bg-white hover:border-gray-200 hover:bg-gray-50'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-gray-900 truncate">{session.title}</p>
-                            <p className="text-[11px] text-gray-500 capitalize">
-                              {session.style} · {session.message_count} messages
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            <span className="text-[11px] text-gray-400">
-                              {new Date(session.last_message_at).toLocaleDateString(undefined, {
-                                month: 'short',
-                                day: 'numeric',
-                              })}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                void removeSession(session.id);
-                              }}
-                              disabled={deletingSessionId === session.id}
-                              className="rounded-md px-2 py-1 text-[11px] font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
-                              aria-label={`Delete ${session.title}`}
-                            >
-                              {deletingSessionId === session.id ? 'Deleting...' : 'Delete'}
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </aside>
+            </>
           )}
 
           <div className="flex-1 flex flex-col min-w-0">
@@ -503,12 +535,15 @@ export default function AITutorPage() {
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setIsSessionDrawerOpen((value) => !value)}
+                  onClick={() => setIsSessionDrawerOpen((value) => {
+                    if (!value) closeOthers('ai-tutor-history');
+                    return !value;
+                  })}
                   disabled={!currentCourse}
                   aria-label="Open chat history"
                   className="w-8 h-8 rounded-lg hover:bg-gray-50 text-gray-500 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <IconMenu />
+                  <IconChevronRight />
                 </button>
                 <div
                   className="w-9 h-9 rounded-full flex items-center justify-center text-white flex-shrink-0"

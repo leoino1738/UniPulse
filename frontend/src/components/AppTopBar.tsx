@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useSidebarDrawer } from '../contexts/SidebarDrawerContext';
 
 interface Props {
   activePage?: 'Dashboard' | 'Classes' | 'Library' | 'AI Tutor' | 'Profile' | 'Calendar' | 'Mark' | 'Quiz' | 'Practice' | 'Notes';
@@ -53,10 +54,14 @@ function IconSignOut() {
 export default function AppTopBar({ activePage = 'Dashboard' }: Props) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { toggle: toggleSidebar, hasSidebar, registerOverlay, closeOthers } = useSidebarDrawer();
   const initials = user ? getInitials(user.name) : '?';
 
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const [isMenuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -75,6 +80,28 @@ export default function AppTopBar({ activePage = 'Dashboard' }: Props) {
     };
   }, []);
 
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === 'Escape') setMenuOpen(false);
+    }
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  // Overlay coordinator registration (Round 6, Step 15b): mutual exclusion
+  // across all overlays. Each registration only closes its own state.
+  useEffect(() => registerOverlay('topbar-menu', () => setMenuOpen(false)), [registerOverlay]);
+  useEffect(() => registerOverlay('topbar-avatar', () => setIsOpen(false)), [registerOverlay]);
+
   async function handleSignOut() {
     setIsOpen(false);
     await logout();
@@ -83,9 +110,21 @@ export default function AppTopBar({ activePage = 'Dashboard' }: Props) {
 
   return (
     <div className="sticky top-0 z-30 bg-white border-b border-gray-100" style={{ height: 64 }}>
-      <div className="h-full px-6 flex items-center justify-between">
-        {/* Left: logo + tabs */}
-        <div className="flex items-center gap-8">
+      <div className="h-full px-4 md:px-6 flex items-center justify-between">
+        {/* Left: hamburger (mobile) + logo + tabs */}
+        <div className="flex items-center gap-2 md:gap-8">
+          {hasSidebar && (
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              className="md:hidden min-h-[44px] min-w-[44px] rounded-lg text-gray-600 hover:bg-gray-50 flex items-center justify-center"
+              aria-label="Open sidebar"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+          )}
           <Link to="/dashboard" className="flex items-center gap-2.5">
             <div
               className="w-9 h-9 rounded-full flex items-center justify-center shadow-sm flex-shrink-0"
@@ -98,7 +137,50 @@ export default function AppTopBar({ activePage = 'Dashboard' }: Props) {
             <span className="font-bold text-gray-900 text-lg tracking-tight">UniPulse</span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1 text-sm">
+          {/* Menu dropdown (mobile/tablet replacement for inline tabs) */}
+          <div className="relative lg:hidden" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(prev => {
+                if (!prev) closeOthers('topbar-menu');
+                return !prev;
+              })}
+              className="min-h-[44px] min-w-[44px] px-3 rounded-lg text-gray-600 hover:bg-gray-50 inline-flex items-center gap-1 text-sm font-semibold"
+              aria-label="Open page menu"
+              aria-expanded={isMenuOpen}
+              aria-haspopup="menu"
+            >
+              Menu
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+
+            <div
+              className={`absolute top-12 left-0 w-60 bg-white rounded-2xl border border-gray-100 shadow-sm z-50 overflow-hidden transition-all duration-150 ease-out origin-top-left ${
+                isMenuOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
+              }`}
+            >
+              <div className="py-1">
+                {TABS.map(tab => (
+                  <Link
+                    key={tab.label}
+                    to={tab.route}
+                    onClick={() => setMenuOpen(false)}
+                    className={`flex items-center px-4 py-2.5 text-sm transition-colors ${
+                      tab.label === activePage
+                        ? 'text-[#023e8a] font-semibold bg-[#023e8a]/5'
+                        : 'text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    {tab.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <nav className="hidden lg:flex items-center gap-1 text-sm">
             {TABS.map(tab => (
               <Link
                 key={tab.label}
@@ -137,7 +219,10 @@ export default function AppTopBar({ activePage = 'Dashboard' }: Props) {
           {user && (
             <div className="relative" ref={dropdownRef}>
               <button
-                onClick={() => setIsOpen(prev => !prev)}
+                onClick={() => setIsOpen(prev => {
+                  if (!prev) closeOthers('topbar-avatar');
+                  return !prev;
+                })}
                 className="w-9 h-9 rounded-full text-white text-xs font-semibold flex items-center justify-center flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-[#023e8a]/40 focus:ring-offset-2"
                 style={{ background: 'linear-gradient(135deg, #006AA3, #03045E)' }}
                 aria-label="Open profile menu"

@@ -299,7 +299,7 @@ function DetailPanel({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
 
         {/* Real materials from API */}
         <div>
@@ -642,10 +642,10 @@ export default function ClassesPage() {
       <div className="flex">
         <AppSidebar selectedCourseId={selectedCourseId} onSelectCourse={setSelected} />
 
-        <main className="flex-1 p-8 min-w-0 max-w-[1240px]">
+        <main className="flex-1 p-4 md:p-8 min-w-0 max-w-[1240px]">
           <div className="flex items-center justify-between gap-4 flex-wrap mb-5">
             <div>
-              <h1 className="text-3xl font-extrabold tracking-tight">My Classes</h1>
+              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">My Classes</h1>
               <p className="text-sm text-gray-500 mt-1">
                 {courses.length} enrolled · {semester}
               </p>
@@ -702,7 +702,7 @@ export default function ClassesPage() {
             <EmptyState onAdd={() => setShowCreateClass(true)} />
           ) : (
             <>
-              <section className="grid grid-cols-2 gap-4 mb-6">
+              <section className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
                 {coursesLoading
                   ? Array.from({ length: 3 }).map((_, i) => (
                       <div key={i} className="h-[340px] rounded-2xl bg-gray-100 animate-pulse" />
