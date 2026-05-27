@@ -29,6 +29,7 @@ class AssignmentFeedback(SQLModel, table=True):
     strengths: Optional[List[str]] = Field(default=None, sa_column=Column(JSON))
     improvements: Optional[List[str]] = Field(default=None, sa_column=Column(JSON))
     next_steps: Optional[List[str]] = Field(default=None, sa_column=Column(JSON))
+    highlights: Optional[List[dict]] = Field(default=None, sa_column=Column(JSON))
 
 class FeedbackCriteriaScore(SQLModel, table=True):
     __tablename__ = "feedback_criteria_scores"

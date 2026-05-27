@@ -6,6 +6,7 @@ from models.user import User
 from models.submission import AssignmentSubmission, AssignmentFeedback, FeedbackCriteriaScore
 from services.auth_service import get_current_user
 from services.feedback_service import FeedbackService
+from schemas.feedback_schemas import FeedbackResponse, FeedbackHistoryResponse, FeedbackHistoryItem
 
 router = APIRouter()
 
@@ -51,11 +52,13 @@ async def list_all_submissions(
             'strengths': feedback.strengths or [] if feedback else [],
             'improvements': feedback.improvements or [] if feedback else [],
             'next_steps': feedback.next_steps or [] if feedback else [],
+            'highlights': feedback.highlights or [] if feedback else [],
+            'created_at': sub.created_at.isoformat() if sub.created_at else None,
             'criteria': criteria,
         })
     return results
 
-@router.get('/{submission_id}')
+@router.get('/{submission_id}', response_model=FeedbackResponse)
 async def get_feedback(
     submission_id: int,
     current_user: Annotated[User, Depends(get_current_user)],
@@ -63,7 +66,7 @@ async def get_feedback(
 ):
     return FeedbackService(db).get_feedback(submission_id, user_id=current_user.id)
 
-@router.get('/history/{course_id}')
+@router.get('/history/{course_id}', response_model=FeedbackHistoryResponse)
 async def feedback_history(
     course_id: int,
     current_user: Annotated[User, Depends(get_current_user)],

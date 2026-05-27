@@ -5,6 +5,7 @@ import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';
 import { submitForMarking, listAllSubmissions } from '../services/course-service';
 import type { FeedbackResponse, SubmissionWithFeedback } from '../services/course-service';
+import HighlightedText from '../components/HighlightedText';
 
 const CLASS_COLORS = ['#023e8a', '#0099B8', '#7C3AED', '#D97706', '#059669', '#DC2626', '#64748b'];
 
@@ -23,18 +24,18 @@ const TONE_STYLES = {
 } as const;
 
 function getBandFromScore(score: number) {
-  if (score >= 80) return { label: 'High Distinction', abbr: 'HD', color: '#059669', bg: '#D6F0E2', desc: 'Excellent — minor polish to ship.' };
-  if (score >= 70) return { label: 'Distinction', abbr: 'D', color: '#023e8a', bg: '#DCEAF7', desc: 'Strong — a few targeted edits will lift further.' };
-  if (score >= 60) return { label: 'Credit', abbr: 'Cr', color: '#0099B8', bg: '#DBF2F7', desc: 'Solid foundation — opportunities to deepen analysis.' };
-  if (score >= 50) return { label: 'Pass', abbr: 'P', color: '#D97706', bg: '#FCE9CB', desc: 'On track — focus on the suggested next steps.' };
-  return { label: 'Working draft', abbr: 'WD', color: '#7C3AED', bg: '#EDE4FE', desc: 'Plenty of room to grow.' };
+  if (score >= 90) return { label: 'A+', abbr: 'A+', color: '#059669', bg: '#D6F0E2', desc: 'Outstanding — exceptional work.' };
+  if (score >= 80) return { label: 'A', abbr: 'A', color: '#059669', bg: '#D6F0E2', desc: 'Excellent — minor polish to ship.' };
+  if (score >= 70) return { label: 'B', abbr: 'B', color: '#023e8a', bg: '#DCEAF7', desc: 'Strong — a few targeted edits will lift further.' };
+  if (score >= 60) return { label: 'C', abbr: 'C', color: '#0099B8', bg: '#DBF2F7', desc: 'Solid foundation — opportunities to deepen analysis.' };
+  if (score >= 50) return { label: 'D', abbr: 'D', color: '#D97706', bg: '#FCE9CB', desc: 'On track — focus on the suggested next steps.' };
+  return { label: 'F', abbr: 'F', color: '#DC2626', bg: '#FEE2E2', desc: 'Significant revision needed.' };
 }
 
-function criterionColor(score: number, outOf: number) {
-  const pct = score / outOf;
-  if (pct >= 0.85) return '#059669';
-  if (pct >= 0.70) return '#0099B8';
-  if (pct >= 0.55) return '#D97706';
+function criterionColor(score: number) {
+  if (score >= 85) return '#059669';
+  if (score >= 70) return '#0099B8';
+  if (score >= 55) return '#D97706';
   return '#7C3AED';
 }
 
@@ -68,7 +69,7 @@ function FeedbackSection({ title, items, tone }: { title: string; items: string[
 
 // ─── Real Feedback Panel ──────────────────────────────────────────────────────
 function RealFeedbackPanel({ submission, title }: { submission: SubmissionWithFeedback; title: string }) {
-  const scoreOutOf100 = submission.overall_score ? Math.round(submission.overall_score * 10) : 0;
+  const scoreOutOf100 = submission.overall_score ? Math.round(submission.overall_score) : 0;
   const band = getBandFromScore(scoreOutOf100);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const hasDetailedFeedback = (submission.strengths?.length ?? 0) > 0;
@@ -83,13 +84,13 @@ function RealFeedbackPanel({ submission, title }: { submission: SubmissionWithFe
   return (
     <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
       <div className="xl:col-span-3">
-        <div className="rounded-2xl bg-white border border-gray-100 overflow-hidden flex flex-col">
+        <div className="rounded-2xl bg-white border border-gray-100 flex flex-col">
           <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
             <span className="text-xs font-semibold text-gray-700">{title}</span>
             <span className="text-[10px] text-gray-400">{submission.text_content?.trim().split(/\s+/).length ?? 0} words</span>
           </div>
           <div className="flex-1 overflow-auto p-6" style={{ maxHeight: 640 }}>
-            <p className="text-[13px] leading-relaxed text-gray-700 whitespace-pre-wrap">{submission.text_content}</p>
+            <HighlightedText text={submission.text_content ?? ""} highlights={submission.highlights ?? []} />
           </div>
         </div>
       </div>
@@ -119,15 +120,15 @@ function RealFeedbackPanel({ submission, title }: { submission: SubmissionWithFe
           <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase mb-3">Rubric breakdown</p>
           <div className="space-y-3">
             {submission.criteria.map(c => {
-              const colour = criterionColor(c.score, 10);
+              const colour = criterionColor(c.score);
               return (
                 <div key={c.criterion}>
                   <div className="flex items-baseline justify-between mb-1">
                     <p className="text-sm font-semibold text-gray-900">{CRITERION_LABELS[c.criterion] ?? c.criterion}</p>
-                    <p className="text-xs text-gray-500"><span className="font-bold" style={{ color: colour }}>{c.score}</span><span className="text-gray-300"> / 10</span></p>
+                    <p className="text-xs text-gray-500"><span className="font-bold" style={{ color: colour }}>{c.score}</span><span className="text-gray-300"> / 100</span></p>
                   </div>
                   <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${(c.score / 10) * 100}%`, background: colour }} />
+                    <div className="h-full rounded-full" style={{ width: `${c.score}%`, background: colour }} />
                   </div>
                   <p className="text-[11px] text-gray-500 mt-1">{c.comments}</p>
                 </div>
@@ -162,6 +163,29 @@ function RealFeedbackPanel({ submission, title }: { submission: SubmissionWithFe
             <FeedbackSection title="Strengths" items={submission.strengths ?? []} tone="good" />
             <FeedbackSection title="Areas to improve" items={submission.improvements ?? []} tone="warn" />
             <FeedbackSection title="Suggested next steps" items={submission.next_steps ?? []} tone="info" />
+            {(submission.highlights ?? []).length > 0 && (
+              <div className="rounded-2xl border border-gray-100 bg-white">
+                <div className="flex items-center gap-2.5 px-4 py-3 border-b border-gray-100">
+                  <span className="w-2 h-2 rounded-full bg-[#7C3AED]" />
+                  <span className="text-sm font-bold text-gray-900">Inline annotations</span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-800">{(submission.highlights ?? []).length}</span>
+                </div>
+                <div className="px-4 pb-4 pt-3 space-y-3">
+                  {(submission.highlights ?? []).map((h, i) => (
+                    <div key={i} className="rounded-xl bg-gray-50 border border-gray-100 p-3">
+                      <p className="text-xs font-mono text-gray-600 bg-white border border-gray-200 rounded-lg px-2.5 py-1.5 mb-2 italic">&ldquo;{h.passage_text}&rdquo;</p>
+                      <p className="text-xs text-gray-700 leading-relaxed mb-1">{h.feedback}</p>
+                      {h.suggested_rewrite && (
+                        <div className="mt-2 pt-2 border-t border-gray-100">
+                          <p className="text-[10px] font-bold tracking-widest text-[#7C3AED] uppercase mb-1">Suggested rewrite</p>
+                          <p className="text-xs text-[#7C3AED] leading-relaxed italic">{h.suggested_rewrite}</p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <div className="rounded-2xl bg-amber-50 border border-amber-100 p-4">
@@ -410,6 +434,7 @@ type Card = {
   score?: number;
   topComment: string;
   color: string;
+  createdAt?: string;
   submission?: SubmissionWithFeedback;
 };
 
@@ -427,7 +452,7 @@ function AssignmentCard({ card, active, onSelect }: { card: Card; active: boolea
             <span className="text-[11px] font-medium text-gray-500">Assignment</span>
           </div>
           <p className="text-base font-bold text-gray-900 leading-snug truncate mb-1">{card.title}</p>
-          <p className="text-[11px] text-gray-400">AI marked</p>
+          <p className="text-[11px] text-gray-400">{card.createdAt ? `AI marked · ${new Date(card.createdAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}` : "AI marked"}</p>
         </div>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-green-50 text-green-700">
           <span className="w-1.5 h-1.5 rounded-full bg-[#059669]" />
@@ -471,9 +496,10 @@ export default function MarkAssignmentsPage() {
         kind: 'real' as const,
         cls: course?.code ?? 'Unknown',
         title: s.title,
-        score: Math.round(s.overall_score! * 10),
+        score: Math.round(s.overall_score!),
         topComment: s.overall_comments ?? '',
         color: CLASS_COLORS[i % CLASS_COLORS.length],
+        createdAt: s.created_at,
         submission: s,
       };
     });
@@ -482,7 +508,7 @@ export default function MarkAssignmentsPage() {
   const realScores = submissions
     .filter(s => s.overall_score != null)
     .sort((a, b) => a.submission_id - b.submission_id)
-    .map(s => Math.round(s.overall_score! * 10));
+    .map(s => Math.round(s.overall_score!));
 
   async function handleSubmitted() {
     const fresh = await listAllSubmissions();

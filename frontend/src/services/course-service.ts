@@ -157,6 +157,13 @@ export interface FeedbackResponse {
   criteria: FeedbackCriterion[];
 }
 
+export interface InlineHighlight {
+  passage_text: string;
+  feedback: string;
+  suggested_rewrite?: string;
+}
+
+
 export interface SubmissionWithFeedback {
   submission_id: number;
   course_id: number;
@@ -168,6 +175,8 @@ export interface SubmissionWithFeedback {
   strengths?: string[];
   improvements?: string[];
   next_steps?: string[];
+  highlights?: InlineHighlight[];
+  created_at?: string;
 }
 
 export async function listCourses(): Promise<Course[]> {

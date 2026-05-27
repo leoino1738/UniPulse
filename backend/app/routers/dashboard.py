@@ -27,7 +27,7 @@ async def get_dashboard_stats(
     ).all()
 
     score_trend = [
-        round(fb.overall_score * 10)
+        round(fb.overall_score)
         for _, fb in submissions
         if fb.overall_score is not None
     ][-8:]  # last 8
