@@ -76,3 +76,60 @@ Content:
         set_cached_questions(cache_key, [q.model_dump() for q in result.questions])
 
     return result.questions
+
+def generate_exam_questions(
+    content: str,
+    question_type: str,
+    count: int,
+    difficulty: str = "medium",
+    section_name: str = "",
+    marks_per_question: int = 1,
+    difficulty_mix: dict | None = None,
+) -> List[AIQuestion]:
+    """Generate questions in exam context with type-specific prompts and models."""
+
+    # Select prompt and model based on question type
+    if question_type in ("multiple_choice", "MC"):
+        system_prompt = load_prompt("exam_mc_system.txt")
+        model = MODELS["fast"]  # gpt-4o-mini for MC
+        q_type_str = "multiple_choice"
+    elif question_type in ("essay", "ESSAY"):
+        system_prompt = load_prompt("exam_essay_system.txt")
+        model = MODELS["standard"]  # gpt-4o for essays
+        q_type_str = "essay"
+    else:
+        system_prompt = load_prompt("exam_short_answer_system.txt")
+        model = MODELS["fast"]  # gpt-4o-mini for short answer
+        q_type_str = "short_answer"
+
+    mix_str = ""
+    if difficulty_mix:
+        mix_str = f"\nDifficulty distribution: {int(difficulty_mix.get('easy',0.3)*100)}% easy, {int(difficulty_mix.get('medium',0.5)*100)}% medium, {int(difficulty_mix.get('hard',0.2)*100)}% hard"
+
+    user_prompt = f"""Generate exactly {count} {q_type_str} questions for the following exam section.
+
+Exam section: {section_name}
+Marks per question: {marks_per_question}
+Questions needed: {count}{mix_str}
+
+Source content:
+{content[:6000]}
+
+Generate questions that are appropriate for a formal university exam worth {marks_per_question} marks each.
+Include complete model answers suitable for marking."""
+
+    class QuestionsResponse(BaseModel):
+        questions: List[AIQuestion]
+
+    try:
+        result = call_ai(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            response_schema=QuestionsResponse,
+            model=model,
+            max_tokens_key="questions",
+        )
+        return result.questions[:count]
+    except Exception as e:
+        logger.error(f"Exam question generation failed for {q_type_str}: {e}")
+        return []

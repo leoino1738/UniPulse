@@ -202,30 +202,50 @@ class ExamService:
             q_type_str = question_type.value if hasattr(question_type, 'value') else str(question_type)
             mapped = {"MC": "multiple_choice", "SHORT_ANSWER": "short_answer", "ESSAY": "essay"}
             q_type_str = mapped.get(q_type_str, q_type_str)
-            req = QuestionGenerationRequest(
-                course_id=course_id,
-                source_material_id=material.id,
+            from services.ai.question_generator import generate_exam_questions
+            ai_questions = generate_exam_questions(
+                content=(material.extracted_text or "")[:6000],
+                question_type=q_type_str,
                 count=count,
                 difficulty="medium",
-                question_types=[q_type_str],
+                section_name="Exam Section",
+                marks_per_question=1,
             )
-            svc = QuestionGenerationService(self.db)
-            questions, _ = svc.generate(req)
-            return [
-                {
-                    "id": q.id,
-                    "question_text": q.question_text,
-                    "question_type": q.question_type.value if hasattr(q.question_type, 'value') else str(q.question_type),
-                    "difficulty": q.difficulty.value if hasattr(q.difficulty, 'value') else str(q.difficulty),
-                    "options": json.loads(q.options) if q.options else None,
-                    "correct_answer": q.correct_answer,
-                    "explanation": q.explanation,
-                    "marks": 1,
-                    "generated_fresh": True,
-                }
-                for q in questions[:count]
-                if q.id not in used_ids
-            ]
+            # Save to DB
+            from schemas.question_schemas import QuestionGenerationRequest
+            from services.question_generation_service import QuestionGenerationService
+            results = []
+            for ai_q in ai_questions:
+                from models.question import GeneratedQuestion, QuestionType, Difficulty
+                try:
+                    row = GeneratedQuestion(
+                        course_id=course_id,
+                        source_material_id=material.id,
+                        question_text=ai_q.question_text,
+                        question_type=QuestionType(ai_q.question_type),
+                        difficulty=Difficulty(ai_q.difficulty),
+                        options=json.dumps(ai_q.options) if ai_q.options else None,
+                        correct_answer=ai_q.correct_answer,
+                        explanation=ai_q.explanation,
+                    )
+                    self.db.add(row)
+                    self.db.commit()
+                    self.db.refresh(row)
+                    if row.id not in used_ids:
+                        results.append({
+                            "id": row.id,
+                            "question_text": row.question_text,
+                            "question_type": row.question_type.value,
+                            "difficulty": row.difficulty.value,
+                            "options": json.loads(row.options) if row.options else None,
+                            "correct_answer": row.correct_answer,
+                            "explanation": row.explanation,
+                            "marks": 1,
+                            "generated_fresh": True,
+                        })
+                except Exception as inner_e:
+                    logger.error(f"Failed to save gap question: {inner_e}")
+            return results[:count]
         except Exception as e:
             logger.error(f"Gap filling failed: {e}")
             return []
@@ -245,36 +265,29 @@ class ExamService:
         )[:6000]
         if not combined_text:
             return []
-        class EssayPrompt(PydanticBase):
-            question_text: str
-            guidance: str
-            marking_criteria: str
-        class EssayPromptsResponse(PydanticBase):
-            prompts: list[EssayPrompt]
         try:
-            result = call_ai(
-                system_prompt="You are an expert university exam setter. Generate essay questions requiring critical analysis.",
-                user_prompt=f"""Based on this course content, generate {count} essay questions worth {marks_per_question} marks each.
-Content: {combined_text}
-For each question provide: question_text, guidance (what a good answer covers), marking_criteria (3-4 criteria).
-Return JSON with exactly this structure: {{"prompts": [{{"question_text": "...", "guidance": "...", "marking_criteria": "..."}}]}}""",
-                response_schema=EssayPromptsResponse,
-                model=MODELS["standard"],
-                max_tokens_key="feedback",
+            from services.ai.question_generator import generate_exam_questions
+            ai_questions = generate_exam_questions(
+                content=combined_text,
+                question_type="essay",
+                count=count,
+                difficulty="hard",
+                section_name="Essay Section",
+                marks_per_question=marks_per_question,
             )
             return [
                 {
                     "id": None,
-                    "question_text": p.question_text,
+                    "question_text": q.question_text,
                     "question_type": "essay",
                     "difficulty": "hard",
                     "options": None,
-                    "correct_answer": p.guidance,
-                    "explanation": p.marking_criteria,
+                    "correct_answer": q.correct_answer,
+                    "explanation": q.explanation,
                     "marks": marks_per_question,
                     "generated_fresh": True,
                 }
-                for p in result.prompts[:count]
+                for q in ai_questions[:count]
             ]
         except Exception as e:
             logger.error(f"Essay generation failed: {e}")
