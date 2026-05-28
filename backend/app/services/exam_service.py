@@ -155,14 +155,16 @@ class ExamService:
             return difficulty_mix.get(d, 0.33)
 
         def topic_weight(q: GeneratedQuestion) -> float:
-            if not topic_weights or not source_topic_ids:
+            # Weight by source material — questions from materials with more
+            # lecture time get higher weight
+            if not topic_weights:
                 return 1.0
+            # Sum weights for topics belonging to this question's material
+            material_weight = 0.0
             for topic_id, weight in topic_weights.items():
-                if source_topic_ids and topic_id not in source_topic_ids:
-                    continue
-                if q.unit:
-                    return weight
-            return 0.1
+                if not source_topic_ids or topic_id in source_topic_ids:
+                    material_weight += weight
+            return max(material_weight, 0.1)
 
         weights = [difficulty_weight(q) * topic_weight(q) for q in all_questions]
         total_w = sum(weights)
@@ -308,6 +310,25 @@ class ExamService:
             "total_questions": total_questions,
             "topics_available": len(topics),
             "sections": len(sections),
+        }
+
+
+    def _validate_paper(self, sections: list[dict], config) -> dict:
+        warnings = []
+        actual_marks = sum(
+            len(s["questions"]) * s.get("marks", s.get("marks_per_question", 1))
+            for s in sections
+        )
+        if abs(actual_marks - config.total_marks) > config.total_marks * 0.1:
+            warnings.append(f"Total marks mismatch: expected {config.total_marks}, got {actual_marks}")
+        all_ids = [q["id"] for s in sections for q in s["questions"] if q.get("id") is not None]
+        if len(all_ids) != len(set(all_ids)):
+            warnings.append("Duplicate questions detected")
+        return {
+            "valid": len(warnings) == 0,
+            "warnings": warnings,
+            "actual_marks": actual_marks,
+            "expected_marks": config.total_marks,
         }
 
     def list_papers(self, config_id: int, user_id: int) -> list[dict]:
@@ -519,7 +540,7 @@ class ExamService:
                 difficulty_mix=difficulty_mix,
                 used_ids=all_used_ids,
             )
-            all_used_ids.update(q["id"] for q in questions)
+            all_used_ids.update(q["id"] for q in questions if q.get("id") is not None)
 
             section.questions = json.dumps([q["id"] for q in questions])
             self.db.add(section)
@@ -540,6 +561,7 @@ class ExamService:
             "duration_minutes": config.duration_minutes,
             "sections": assembled_sections,
             "coverage": self._check_coverage(assembled_sections, topics),
+            "validation": self._validate_paper(assembled_sections, config),
         }
 
     def _build_model_answers(self, paper: dict) -> dict[str, str]:
