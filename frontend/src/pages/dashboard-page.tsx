@@ -270,11 +270,11 @@ export default function DashboardPage() {
 
           <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
             {[
-              { icon: <IconUpload />, label: 'Upload file',       desc: 'PDF, slides, video',  color: '#023e8a', to: '/materials' },
+              { icon: <IconUpload />, label: 'Upload file',       desc: 'PDF, slides, video',  color: '#023e8a', to: '/library' },
               { icon: <IconChat />,   label: 'Ask AI tutor',      desc: '24/7 context-aware',  color: '#006AA3', to: '/ai-tutor'  },
               { icon: <IconQuiz />,   label: 'Start quiz',        desc: 'Spaced repetition',   color: '#7C3AED', to: '/quizzes'   },
-              { icon: <IconDoc />,    label: 'Mark assignment',   desc: 'Instant AI feedback', color: '#D97706', to: '/mark'      },
-              { icon: <IconCards />,  label: 'Create flashcards', desc: 'From your notes',     color: '#059669', to: '#'          },
+              { icon: <IconDoc />,    label: 'Mark assignment',   desc: 'Instant AI feedback', color: '#D97706', to: '/mark-assignments' },
+              { icon: <IconCards />,  label: 'Create flashcards', desc: 'From your notes',     color: '#059669', to: '/notes'     },
             ].map(a => (
               <Link key={a.label} to={a.to} className="card-hover flex items-center gap-3 p-3 rounded-xl bg-white border border-gray-100 shadow-sm text-left w-full">
                 <div className="w-10 h-10 rounded-lg flex items-center justify-center text-white flex-shrink-0" style={{ background: a.color }}>{a.icon}</div>
