@@ -22,6 +22,7 @@ import PracticeQuestionsPage from './pages/practice-questions-page';
 import ForgotPasswordPage from './pages/forgot-password-page';
 import ResetPasswordPage from './pages/reset-password-page';
 import VerifyEmailPage from './pages/verify-email-page';
+import ExamPracticePage from './pages/exam-practice-page';
 
 export default function App() {
   return (
@@ -143,6 +144,15 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <PracticeQuestionsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/exam-practice"
+            element={
+              <ProtectedRoute>
+                <ExamPracticePage />
               </ProtectedRoute>
             }
           />

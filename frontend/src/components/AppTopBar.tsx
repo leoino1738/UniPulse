@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSidebarDrawer } from '../contexts/SidebarDrawerContext';
 
 interface Props {
-  activePage?: 'Dashboard' | 'Classes' | 'Library' | 'AI Tutor' | 'Profile' | 'Calendar' | 'Mark' | 'Quiz' | 'Practice' | 'Notes';
+  activePage?: 'Dashboard' | 'Classes' | 'Library' | 'AI Tutor' | 'Profile' | 'Calendar' | 'Mark' | 'Quiz' | 'Practice' | 'Notes' | 'Exam';
 }
 
 const TABS: { label: string; route: string }[] = [
@@ -16,6 +16,7 @@ const TABS: { label: string; route: string }[] = [
   { label: 'Mark',      route: '/mark-assignments' },
   { label: 'Quiz',      route: '/quizzes' },
   { label: 'Practice',  route: '/practice' },
+  { label: 'Exam',      route: '/exam-practice' },
 ];
 
 function getInitials(name: string): string {
