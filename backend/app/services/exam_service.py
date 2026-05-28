@@ -124,9 +124,22 @@ class ExamService:
 
         all_questions = self.db.exec(stmt).all()
 
+        # Essay sections: always generate fresh prompts
+        if section.question_type == ExamSectionQuestionType.ESSAY:
+            return self._generate_essay_prompts(
+                course_id=course_id,
+                count=section.question_count,
+                marks_per_question=section.marks,
+            )
+
         if not all_questions:
-            logger.warning(f"No questions found for section {section.name}")
-            return []
+            logger.warning(f"No questions found for section {section.name}, attempting gap fill")
+            return self._generate_gap_questions(
+                course_id=course_id,
+                question_type=section.question_type,
+                count=section.question_count,
+                used_ids=used_ids,
+            )
 
         def difficulty_weight(q: GeneratedQuestion) -> float:
             d = q.difficulty.value if hasattr(q.difficulty, 'value') else str(q.difficulty)
@@ -173,6 +186,99 @@ class ExamService:
             }
             for q in unique
         ]
+
+    def _generate_gap_questions(self, course_id, question_type, count, used_ids):
+        from services.question_generation_service import QuestionGenerationService
+        from schemas.question_schemas import QuestionGenerationRequest
+        material = self.db.exec(
+            select(CourseMaterial).where(
+                CourseMaterial.course_id == course_id,
+                CourseMaterial.processing_status == ProcessingStatus.COMPLETED,
+            )
+        ).first()
+        if not material:
+            return []
+        try:
+            q_type_str = question_type.value if hasattr(question_type, 'value') else str(question_type)
+            mapped = {"MC": "multiple_choice", "SHORT_ANSWER": "short_answer", "ESSAY": "essay"}
+            q_type_str = mapped.get(q_type_str, q_type_str)
+            req = QuestionGenerationRequest(
+                course_id=course_id,
+                source_material_id=material.id,
+                count=count,
+                difficulty="medium",
+                question_types=[q_type_str],
+            )
+            svc = QuestionGenerationService(self.db)
+            questions, _ = svc.generate(req)
+            return [
+                {
+                    "id": q.id,
+                    "question_text": q.question_text,
+                    "question_type": q.question_type.value if hasattr(q.question_type, 'value') else str(q.question_type),
+                    "difficulty": q.difficulty.value if hasattr(q.difficulty, 'value') else str(q.difficulty),
+                    "options": json.loads(q.options) if q.options else None,
+                    "correct_answer": q.correct_answer,
+                    "explanation": q.explanation,
+                    "marks": 1,
+                    "generated_fresh": True,
+                }
+                for q in questions[:count]
+                if q.id not in used_ids
+            ]
+        except Exception as e:
+            logger.error(f"Gap filling failed: {e}")
+            return []
+
+    def _generate_essay_prompts(self, course_id, count, marks_per_question):
+        from services.ai.base_ai_service import call_ai
+        from services.ai.ai_config import MODELS
+        from pydantic import BaseModel as PydanticBase
+        materials = self.db.exec(
+            select(CourseMaterial).where(
+                CourseMaterial.course_id == course_id,
+                CourseMaterial.processing_status == ProcessingStatus.COMPLETED,
+            )
+        ).all()
+        combined_text = " ".join(
+            m.extracted_text[:2000] for m in materials if m.extracted_text
+        )[:6000]
+        if not combined_text:
+            return []
+        class EssayPrompt(PydanticBase):
+            question_text: str
+            guidance: str
+            marking_criteria: str
+        class EssayPromptsResponse(PydanticBase):
+            prompts: list[EssayPrompt]
+        try:
+            result = call_ai(
+                system_prompt="You are an expert university exam setter. Generate essay questions requiring critical analysis.",
+                user_prompt=f"""Based on this course content, generate {count} essay questions worth {marks_per_question} marks each.
+Content: {combined_text}
+For each question provide: question_text, guidance (what a good answer covers), marking_criteria (3-4 criteria).
+Return JSON with exactly this structure: {{"prompts": [{{"question_text": "...", "guidance": "...", "marking_criteria": "..."}}]}}""",
+                response_schema=EssayPromptsResponse,
+                model=MODELS["standard"],
+                max_tokens_key="feedback",
+            )
+            return [
+                {
+                    "id": None,
+                    "question_text": p.question_text,
+                    "question_type": "essay",
+                    "difficulty": "hard",
+                    "options": None,
+                    "correct_answer": p.guidance,
+                    "explanation": p.marking_criteria,
+                    "marks": marks_per_question,
+                    "generated_fresh": True,
+                }
+                for p in result.prompts[:count]
+            ]
+        except Exception as e:
+            logger.error(f"Essay generation failed: {e}")
+            return []
 
     def _check_coverage(self, sections: list[dict], topics: list[Topic]) -> dict:
         total_questions = sum(len(s["questions"]) for s in sections)

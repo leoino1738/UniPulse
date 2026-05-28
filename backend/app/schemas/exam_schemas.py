@@ -55,7 +55,7 @@ class ExamConfigDetailResponse(ExamConfigResponse):
 
 
 class ExamPaperQuestionResponse(BaseModel):
-    id: int
+    id: Optional[int] = None
     question_text: str
     question_type: QuestionType
     difficulty: Difficulty
