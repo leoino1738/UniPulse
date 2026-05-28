@@ -8,6 +8,9 @@ from schemas.exam_schemas import (
     ExamConfigRequest,
     ExamConfigResponse,
     ExamConfigDetailResponse,
+    ExamPaperDetailResponse,
+    ExamPaperGenerateResponse,
+    ExamPaperSummaryResponse,
 )
 from services.auth_service import get_current_user
 from services.exam_service import ExamService
@@ -91,10 +94,29 @@ async def delete_exam_config(
 
 # ── Generate paper ────────────────────────────────────────────────────────────
 
-@router.post("/config/{config_id}/generate")
+@router.post("/config/{config_id}/generate", response_model=ExamPaperGenerateResponse)
+@router.post("/{config_id}/generate", response_model=ExamPaperGenerateResponse)
 async def generate_exam(
     config_id: int,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_session)],
 ):
     return ExamService(db).generate(config_id, current_user.id)
+
+
+@router.get("/{config_id}/papers", response_model=list[ExamPaperSummaryResponse])
+async def list_exam_papers(
+    config_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    return ExamService(db).list_papers(config_id, current_user.id)
+
+
+@router.get("/paper/{paper_id}", response_model=ExamPaperDetailResponse)
+async def get_exam_paper(
+    paper_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    return ExamService(db).get_paper(paper_id, current_user.id)

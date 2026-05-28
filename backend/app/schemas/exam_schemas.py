@@ -4,6 +4,7 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 from models.exam import ExamSectionQuestionType
+from models.question import Difficulty, QuestionType
 
 
 class ExamSectionRequest(BaseModel):
@@ -51,3 +52,57 @@ class ExamConfigDetailResponse(ExamConfigResponse):
     difficulty_mix: dict
     sections: list[ExamSectionResponse]
     paper: Optional[dict] = None
+
+
+class ExamPaperQuestionResponse(BaseModel):
+    id: int
+    question_text: str
+    question_type: QuestionType
+    difficulty: Difficulty
+    options: Optional[list] = None
+    correct_answer: Optional[str] = None
+    explanation: Optional[str] = None
+    marks: int
+
+
+class ExamPaperSectionResponse(BaseModel):
+    section_id: int
+    name: str
+    instructions: str
+    question_type: ExamSectionQuestionType
+    marks: int
+    questions: list[ExamPaperQuestionResponse]
+
+
+class ExamPaperCoverageResponse(BaseModel):
+    total_questions: int
+    topics_available: int
+    sections: int
+
+
+class ExamPaperDetailResponse(BaseModel):
+    paper_id: int
+    exam_config_id: int
+    paper_number: int
+    created_at: datetime
+    exam_id: int
+    name: str
+    total_marks: int
+    duration_minutes: int
+    sections: list[ExamPaperSectionResponse]
+    coverage: ExamPaperCoverageResponse
+
+
+class ExamPaperSummaryResponse(BaseModel):
+    paper_id: int
+    exam_config_id: int
+    paper_number: int
+    created_at: datetime
+    name: str
+    total_marks: int
+    duration_minutes: int
+    total_questions: int
+
+
+class ExamPaperGenerateResponse(ExamPaperDetailResponse):
+    pass

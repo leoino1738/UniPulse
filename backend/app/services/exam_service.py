@@ -3,10 +3,11 @@ import logging
 import random
 from typing import Optional
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlmodel import Session, select
 
 from models.content import CourseMaterial, ProcessingStatus, Topic
-from models.exam import ExamConfig, ExamSection, ExamSectionQuestionType
+from models.exam import ExamConfig, ExamSection, ExamSectionQuestionType, GeneratedExamPaper
 from models.question import GeneratedQuestion, Difficulty, QuestionType
 
 logger = logging.getLogger(__name__)
@@ -72,76 +73,26 @@ class ExamService:
 
     def generate(self, config_id: int, user_id: int) -> dict:
         """Assemble the exam paper from the question pool."""
-        config = self.db.get(ExamConfig, config_id)
-        if not config or config.user_id != user_id:
-            raise HTTPException(status_code=404, detail="Exam config not found")
+        config = self._get_config(config_id, user_id)
+        paper = self._assemble_paper(config)
 
-        difficulty_mix = json.loads(config.difficulty_mix)
-
-        materials = self.db.exec(
-            select(CourseMaterial).where(
-                CourseMaterial.course_id == config.course_id,
-                CourseMaterial.processing_status == ProcessingStatus.COMPLETED,
-            )
-        ).all()
-
-        if not materials:
-            raise HTTPException(status_code=400, detail="No processed materials found for this course")
-
-        material_ids = [m.id for m in materials]
-
-        topics = self.db.exec(
-            select(Topic).where(Topic.material_id.in_(material_ids))
-        ).all()
-
-        topic_weights = self._calculate_topic_weights(topics)
-
-        sections = self.db.exec(
-            select(ExamSection)
-            .where(ExamSection.exam_config_id == config_id)
-            .order_by(ExamSection.order)
-        ).all()
-
-        assembled_sections = []
-        all_used_ids: set[int] = set()
-
-        for section in sections:
-            questions = self._assemble_section(
-                section=section,
-                course_id=config.course_id,
-                topic_weights=topic_weights,
-                difficulty_mix=difficulty_mix,
-                used_ids=all_used_ids,
-            )
-            all_used_ids.update(q["id"] for q in questions)
-
-            section.questions = json.dumps([q["id"] for q in questions])
-            self.db.add(section)
-
-            assembled_sections.append({
-                "section_id": section.id,
-                "name": section.name,
-                "instructions": section.instructions,
-                "question_type": section.question_type,
-                "marks": section.marks,
-                "questions": questions,
-            })
-
-        paper = {
-            "exam_id": config.id,
-            "name": config.name,
-            "total_marks": config.total_marks,
-            "duration_minutes": config.duration_minutes,
-            "sections": assembled_sections,
-            "coverage": self._check_coverage(assembled_sections, topics),
-        }
+        paper_number = self._next_paper_number(config.id)
+        paper_row = GeneratedExamPaper(
+            exam_config_id=config.id,
+            paper_number=paper_number,
+            questions=json.dumps(paper),
+            model_answers=json.dumps(self._build_model_answers(paper)),
+        )
+        self.db.add(paper_row)
+        self.db.flush()
 
         config.generated_paper = json.dumps(paper)
         config.status = "generated"
         self.db.add(config)
         self.db.commit()
+        self.db.refresh(paper_row)
 
-        return paper
+        return self._paper_detail_payload(paper_row, paper)
 
     def _calculate_topic_weights(self, topics: list[Topic]) -> dict[int, float]:
         total_duration = sum(max(t.end_time - t.start_time, 1) for t in topics)
@@ -230,6 +181,20 @@ class ExamService:
             "topics_available": len(topics),
             "sections": len(sections),
         }
+
+    def list_papers(self, config_id: int, user_id: int) -> list[dict]:
+        config = self._get_config(config_id, user_id)
+        rows = self.db.exec(
+            select(GeneratedExamPaper)
+            .where(GeneratedExamPaper.exam_config_id == config.id)
+            .order_by(GeneratedExamPaper.created_at.desc(), GeneratedExamPaper.id.desc())
+        ).all()
+        return [self._paper_summary_payload(row, config) for row in rows]
+
+    def get_paper(self, paper_id: int, user_id: int) -> dict:
+        paper = self._get_paper(paper_id, user_id)
+        payload = self._load_paper_payload(paper.questions)
+        return self._paper_detail_payload(paper, payload)
 
     def get_config(self, config_id: int, user_id: int) -> dict:
         config = self.db.get(ExamConfig, config_id)
@@ -372,3 +337,132 @@ class ExamService:
             }
             for c in configs
         ]
+
+    def _get_config(self, config_id: int, user_id: int) -> ExamConfig:
+        config = self.db.get(ExamConfig, config_id)
+        if not config or config.user_id != user_id:
+            raise HTTPException(status_code=404, detail="Exam config not found")
+        return config
+
+    def _get_paper(self, paper_id: int, user_id: int) -> GeneratedExamPaper:
+        paper = self.db.get(GeneratedExamPaper, paper_id)
+        if not paper:
+            raise HTTPException(status_code=404, detail="Exam paper not found")
+        config = self.db.get(ExamConfig, paper.exam_config_id)
+        if not config or config.user_id != user_id:
+            raise HTTPException(status_code=404, detail="Exam paper not found")
+        return paper
+
+    def _assemble_paper(self, config: ExamConfig) -> dict:
+        difficulty_mix = json.loads(config.difficulty_mix)
+
+        materials = self.db.exec(
+            select(CourseMaterial).where(
+                CourseMaterial.course_id == config.course_id,
+                CourseMaterial.processing_status == ProcessingStatus.COMPLETED,
+            )
+        ).all()
+
+        if not materials:
+            raise HTTPException(status_code=400, detail="No processed materials found for this course")
+
+        material_ids = [m.id for m in materials]
+
+        topics = self.db.exec(
+            select(Topic).where(Topic.material_id.in_(material_ids))
+        ).all()
+
+        topic_weights = self._calculate_topic_weights(topics)
+
+        sections = self.db.exec(
+            select(ExamSection)
+            .where(ExamSection.exam_config_id == config.id)
+            .order_by(ExamSection.order)
+        ).all()
+
+        assembled_sections = []
+        all_used_ids: set[int] = set()
+
+        for section in sections:
+            questions = self._assemble_section(
+                section=section,
+                course_id=config.course_id,
+                topic_weights=topic_weights,
+                difficulty_mix=difficulty_mix,
+                used_ids=all_used_ids,
+            )
+            all_used_ids.update(q["id"] for q in questions)
+
+            section.questions = json.dumps([q["id"] for q in questions])
+            self.db.add(section)
+
+            assembled_sections.append({
+                "section_id": section.id,
+                "name": section.name,
+                "instructions": section.instructions,
+                "question_type": section.question_type,
+                "marks": section.marks,
+                "questions": questions,
+            })
+
+        return {
+            "exam_id": config.id,
+            "name": config.name,
+            "total_marks": config.total_marks,
+            "duration_minutes": config.duration_minutes,
+            "sections": assembled_sections,
+            "coverage": self._check_coverage(assembled_sections, topics),
+        }
+
+    def _build_model_answers(self, paper: dict) -> dict[str, str]:
+        answers: dict[str, str] = {}
+        for section in paper.get("sections", []):
+            for question in section.get("questions", []):
+                question_id = question.get("id")
+                if question_id is None:
+                    continue
+                answer = question.get("correct_answer")
+                if answer is None:
+                    continue
+                answers[str(question_id)] = answer
+        return answers
+
+    def _next_paper_number(self, config_id: int) -> int:
+        max_number = self.db.exec(
+            select(func.max(GeneratedExamPaper.paper_number)).where(
+                GeneratedExamPaper.exam_config_id == config_id
+            )
+        ).one()
+        return (max_number or 0) + 1
+
+    def _load_paper_payload(self, raw_payload: str | None) -> dict:
+        if not raw_payload:
+            return {}
+        try:
+            payload = json.loads(raw_payload)
+        except json.JSONDecodeError:
+            return {}
+        return payload if isinstance(payload, dict) else {}
+
+    def _paper_detail_payload(self, paper: GeneratedExamPaper, payload: dict) -> dict:
+        return {
+            "paper_id": paper.id,
+            "exam_config_id": paper.exam_config_id,
+            "paper_number": paper.paper_number,
+            "created_at": paper.created_at,
+            **payload,
+        }
+
+    def _paper_summary_payload(self, paper: GeneratedExamPaper, config: ExamConfig) -> dict:
+        payload = self._load_paper_payload(paper.questions)
+        coverage = payload.get("coverage") or {}
+        return {
+            "paper_id": paper.id,
+            "exam_config_id": paper.exam_config_id,
+            "paper_number": paper.paper_number,
+            "created_at": paper.created_at,
+            "name": payload.get("name", config.name),
+            "total_marks": payload.get("total_marks", config.total_marks),
+            "duration_minutes": payload.get("duration_minutes", config.duration_minutes),
+            "total_questions": coverage.get("total_questions", 0),
+        }
