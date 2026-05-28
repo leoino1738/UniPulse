@@ -7,7 +7,16 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 
 from models.content import CourseMaterial, ProcessingStatus, Topic
-from models.exam import ExamConfig, ExamSection, ExamSectionQuestionType, GeneratedExamPaper
+from datetime import datetime, timezone
+
+from models.exam import (
+    ExamConfig,
+    ExamSection,
+    ExamSectionQuestionType,
+    ExamSubmission,
+    GeneratedExamPaper,
+    SubmissionStatus,
+)
 from models.question import GeneratedQuestion, Difficulty, QuestionType
 
 logger = logging.getLogger(__name__)
@@ -570,6 +579,68 @@ class ExamService:
             "paper_number": paper.paper_number,
             "created_at": paper.created_at,
             **payload,
+        }
+
+    def submit(self, paper_id: int, user_id: int, answers: dict) -> ExamSubmission:
+        # Marker integration seam (Tvisha, Week 10). Pick ONE pattern:
+        #   1. Sync — call ExamMarkerService(self.db).mark(submission) below before return.
+        #   2. Async — enqueue an RQ task mark_submission(submission.id) here.
+        #   3. Separate endpoint — POST /api/exams/submission/{id}/mark calls mark().
+        # All three rely on the returned ExamSubmission row carrying answers + paper_id.
+        # Status transitions: SUBMITTED -> MARKED on success, SUBMITTED -> FAILED on error.
+        paper = self.db.get(GeneratedExamPaper, paper_id)
+        if not paper:
+            raise HTTPException(status_code=404, detail="Exam paper not found")
+        config = self.db.get(ExamConfig, paper.exam_config_id)
+        if not config or config.user_id != user_id:
+            raise HTTPException(status_code=404, detail="Exam paper not found")
+
+        existing = self.db.exec(
+            select(ExamSubmission).where(
+                ExamSubmission.paper_id == paper_id,
+                ExamSubmission.user_id == user_id,
+            )
+        ).first()
+        if existing:
+            raise HTTPException(status_code=409, detail="Already submitted")
+
+        submission = ExamSubmission(
+            user_id=user_id,
+            paper_id=paper_id,
+            answers=json.dumps(answers),
+            submitted_at=datetime.now(timezone.utc),
+            status=SubmissionStatus.SUBMITTED,
+        )
+        self.db.add(submission)
+        self.db.commit()
+        self.db.refresh(submission)
+        return submission
+
+    def get_submission(self, paper_id: int, user_id: int) -> dict:
+        submission = self.db.exec(
+            select(ExamSubmission).where(
+                ExamSubmission.paper_id == paper_id,
+                ExamSubmission.user_id == user_id,
+            )
+        ).first()
+        if not submission:
+            raise HTTPException(status_code=404, detail="Submission not found")
+
+        marking_result = None
+        if submission.marking_result:
+            try:
+                marking_result = json.loads(submission.marking_result)
+            except json.JSONDecodeError:
+                marking_result = None
+
+        return {
+            "submission_id": submission.id,
+            "paper_id": submission.paper_id,
+            "submitted_at": submission.submitted_at,
+            "status": submission.status,
+            "score": submission.score,
+            "marking_result": marking_result,
+            "marked_at": submission.marked_at,
         }
 
     def _paper_summary_payload(self, paper: GeneratedExamPaper, config: ExamConfig) -> dict:

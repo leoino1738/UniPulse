@@ -5,6 +5,8 @@ import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';
 import { getCourseMaterials } from '../services/course-service';
 import type { Course, CourseMaterial } from '../services/course-service';
+import { submitExamPaper, getExamSubmission } from '../services/exam-service';
+import type { ExamSubmissionResponse } from '../services/exam-service';
 
 // ─── Class colors ─────────────────────────────────────────────────────────────
 
@@ -491,6 +493,7 @@ interface SessionProps {
   questions: ExamQuestion[];
   setQuestions: (q: ExamQuestion[]) => void;
   onSubmit: () => void;
+  submitting?: boolean;
 }
 
 function SessionView(p: SessionProps) {
@@ -615,8 +618,8 @@ function SessionView(p: SessionProps) {
                   Next <IconArrowRight />
                 </button>
               )}
-              <button onClick={p.onSubmit} className="h-11 md:h-10 px-4 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[13px] font-bold">
-                Submit exam
+              <button onClick={p.onSubmit} disabled={p.submitting} className="h-11 md:h-10 px-4 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[13px] font-bold disabled:opacity-50 disabled:cursor-not-allowed">
+                {p.submitting ? 'Submitting…' : 'Submit exam'}
               </button>
             </div>
           </div>
@@ -774,9 +777,9 @@ function ResultsView({ onRetake, onBack }: { onRetake: () => void; onBack: () =>
 
 // ─── Confirm submit modal ──────────────────────────────────────────────────────
 
-function ConfirmSubmit({ answered, total, onCancel, onConfirm }: { answered: number; total: number; onCancel: () => void; onConfirm: () => void }) {
+function ConfirmSubmit({ answered, total, onCancel, onConfirm, submitting, errorMessage }: { answered: number; total: number; onCancel: () => void; onConfirm: () => void; submitting?: boolean; errorMessage?: string | null }) {
   return (
-    <div onClick={onCancel} className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div onClick={submitting ? undefined : onCancel} className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
       <div onClick={e => e.stopPropagation()} className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
         <div className="p-6">
           <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mb-3.5">
@@ -786,10 +789,13 @@ function ConfirmSubmit({ answered, total, onCancel, onConfirm }: { answered: num
           <p className="text-sm text-gray-500 mt-1.5 leading-relaxed">
             You've answered {answered} of {total} questions and {total - answered} are unanswered. Once submitted you can't change your answers, but you'll get AI feedback right away.
           </p>
+          {errorMessage && (
+            <p className="text-red-600 text-sm mt-2">{errorMessage}</p>
+          )}
         </div>
         <div className="px-5 py-3.5 bg-gray-50 border-t border-gray-100 flex flex-col sm:flex-row sm:justify-end gap-2">
-          <button onClick={onCancel}  className="h-11 md:h-10 px-4 rounded-lg border border-gray-200 text-[13px] font-semibold text-gray-700 hover:bg-white">Keep going</button>
-          <button onClick={onConfirm} className="h-11 md:h-10 px-4 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[13px] font-semibold">Submit anyway</button>
+          <button onClick={onCancel} disabled={submitting} className="h-11 md:h-10 px-4 rounded-lg border border-gray-200 text-[13px] font-semibold text-gray-700 hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed">Keep going</button>
+          <button onClick={onConfirm} disabled={submitting} className="h-11 md:h-10 px-4 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[13px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed">{submitting ? 'Submitting…' : 'Submit anyway'}</button>
         </div>
       </div>
     </div>
@@ -818,6 +824,31 @@ export default function ExamPracticePage() {
   const [questions,   setQuestions]   = useState<ExamQuestion[]>([]);
   const [showSubmit,  setShowSubmit]  = useState(false);
 
+  // Real-paper submission state. In mock mode `paperId` is null and the submit
+  // path keeps its original behavior so Alit's demo flow still works.
+  const [paperId] = useState<number | null>(null);
+  const [answersBySection] = useState<Record<string, Record<string, string>>>({});
+  const [submitState, setSubmitState] = useState<'idle' | 'submitting' | 'error'>('idle');
+  const [submittedResponse, setSubmittedResponse] = useState<ExamSubmissionResponse | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  // `submittedResponse` is stored for the real-paper ResultsView to render from
+  // once the integration ticket (UP-XXX) lands. Reference it here so it remains
+  // wired in dev tools / future readers — TODO: pass to <ResultsView/>.
+  void submittedResponse;
+
+  useEffect(() => {
+    if (paperId == null) return;
+    let cancelled = false;
+    getExamSubmission(paperId)
+      .then(res => {
+        if (cancelled || !res) return;
+        setSubmittedResponse(res);
+        setView('results');
+      })
+      .catch(() => { /* non-404 errors swallowed for now — surfaced on submit attempt */ });
+    return () => { cancelled = true; };
+  }, [paperId]);
+
   useEffect(() => {
     if (selectedCourseId == null && courses.length > 0) setSelectedCourseId(courses[0].id);
   }, [courses, selectedCourseId]);
@@ -839,10 +870,35 @@ export default function ExamPracticePage() {
     return m;
   }, [materialsByClass]);
 
+  // TODO: wire real paper data — see ticket UP-XXX
+  // (replace buildQuestions with generateExam() → getExamPaper(), populate
+  // `paperId` + `answersBySection` so the real submit path activates.)
   const handleGenerate = () => {
     setQuestions(buildQuestions(qCount, mix));
     setGenerated(true);
     setView('session');
+  };
+
+  const handleConfirmSubmit = async () => {
+    if (paperId == null) {
+      // Mock mode — preserve original behavior.
+      setShowSubmit(false);
+      setView('results');
+      return;
+    }
+    setSubmitError(null);
+    setSubmitState('submitting');
+    try {
+      const res = await submitExamPaper(paperId, answersBySection);
+      setSubmittedResponse(res);
+      setSubmitState('idle');
+      setShowSubmit(false);
+      setView('results');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to submit exam. Please try again.';
+      setSubmitError(message);
+      setSubmitState('error');
+    }
   };
 
   const ansCount = questions.filter(q => q.state === 'done').length;
@@ -913,6 +969,7 @@ export default function ExamPracticePage() {
               questions={questions}
               setQuestions={setQuestions}
               onSubmit={() => setShowSubmit(true)}
+              submitting={submitState === 'submitting'}
             />
           )}
 
@@ -926,8 +983,10 @@ export default function ExamPracticePage() {
         <ConfirmSubmit
           answered={ansCount}
           total={questions.length}
-          onCancel={() => setShowSubmit(false)}
-          onConfirm={() => { setShowSubmit(false); setView('results'); }}
+          onCancel={() => { if (submitState !== 'submitting') { setShowSubmit(false); setSubmitError(null); } }}
+          onConfirm={handleConfirmSubmit}
+          submitting={submitState === 'submitting'}
+          errorMessage={submitError}
         />
       )}
     </div>

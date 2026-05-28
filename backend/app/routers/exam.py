@@ -5,12 +5,14 @@ from sqlmodel import Session
 from models.base import get_session
 from models.user import User
 from schemas.exam_schemas import (
+    ExamAnswerSubmission,
     ExamConfigRequest,
     ExamConfigResponse,
     ExamConfigDetailResponse,
     ExamPaperDetailResponse,
     ExamPaperGenerateResponse,
     ExamPaperSummaryResponse,
+    ExamSubmissionResponse,
 )
 from services.auth_service import get_current_user
 from services.exam_service import ExamService
@@ -120,3 +122,41 @@ async def get_exam_paper(
     db: Annotated[Session, Depends(get_session)],
 ):
     return ExamService(db).get_paper(paper_id, current_user.id)
+
+
+# ── Submission ────────────────────────────────────────────────────────────────
+
+@router.post(
+    "/paper/{paper_id}/submit",
+    response_model=ExamSubmissionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def submit_exam_paper(
+    paper_id: int,
+    body: ExamAnswerSubmission,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    submission = ExamService(db).submit(
+        paper_id=paper_id,
+        user_id=current_user.id,
+        answers=body.answers,
+    )
+    return ExamSubmissionResponse(
+        submission_id=submission.id,
+        paper_id=submission.paper_id,
+        submitted_at=submission.submitted_at,
+        status=submission.status,
+        score=submission.score,
+        marking_result=None,
+        marked_at=submission.marked_at,
+    )
+
+
+@router.get("/paper/{paper_id}/submission", response_model=ExamSubmissionResponse)
+async def get_exam_submission(
+    paper_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    return ExamService(db).get_submission(paper_id, current_user.id)

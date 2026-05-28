@@ -51,3 +51,23 @@ class GeneratedExamPaper(SQLModel, table=True):
     questions: str = '[]'   # JSON array of question objects
     model_answers: str = '{}'  # JSON map of question_id → answer
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class SubmissionStatus(str, Enum):
+    SUBMITTED = "submitted"
+    MARKED = "marked"
+    FAILED = "failed"
+
+
+class ExamSubmission(SQLModel, table=True):
+    __tablename__ = "exam_submissions"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    paper_id: int = Field(foreign_key="generated_exam_papers.id", index=True)
+    answers: str = '{}'  # JSON: { "<section_id>": { "<question_id>": "answer_text" } }
+    submitted_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    status: SubmissionStatus = SubmissionStatus.SUBMITTED
+    score: Optional[int] = None
+    marking_result: Optional[str] = None  # JSON — filled by marker
+    marked_at: Optional[datetime] = None
