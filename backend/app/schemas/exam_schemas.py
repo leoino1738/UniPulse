@@ -3,7 +3,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-from models.exam import ExamSectionQuestionType
+from models.exam import ExamSectionQuestionType, SubmissionStatus
 from models.question import Difficulty, QuestionType
 
 
@@ -106,3 +106,17 @@ class ExamPaperSummaryResponse(BaseModel):
 
 class ExamPaperGenerateResponse(ExamPaperDetailResponse):
     pass
+
+
+class ExamAnswerSubmission(BaseModel):
+    answers: dict[str, dict[str, str]]
+
+
+class ExamSubmissionResponse(BaseModel):
+    submission_id: int
+    paper_id: int
+    submitted_at: datetime
+    status: SubmissionStatus
+    score: Optional[int] = None
+    marking_result: Optional[dict] = None
+    marked_at: Optional[datetime] = None
