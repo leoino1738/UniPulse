@@ -1,39 +1,25 @@
-from typing import Annotated, Optional
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from typing import Annotated
+from fastapi import APIRouter, Depends, status
 from sqlmodel import Session
 
 from models.base import get_session
-from models.exam import ExamSectionQuestionType
 from models.user import User
+from schemas.exam_schemas import (
+    ExamConfigRequest,
+    ExamConfigResponse,
+    ExamConfigDetailResponse,
+)
 from services.auth_service import get_current_user
 from services.exam_service import ExamService
 
 router = APIRouter()
 
 
-class SectionConfig(BaseModel):
-    name: str
-    instructions: str = ""
-    question_type: ExamSectionQuestionType = ExamSectionQuestionType.MC
-    marks: int = 1
-    question_count: int = 10
-    weight: float = 0.0
-    topic_ids: list[int] = []
+# ── CRUD ──────────────────────────────────────────────────────────────────────
 
-
-class ExamConfigCreate(BaseModel):
-    course_id: int
-    name: str
-    total_marks: int = 100
-    duration_minutes: int = 120
-    difficulty_mix: dict = {"easy": 0.3, "medium": 0.5, "hard": 0.2}
-    sections: list[SectionConfig] = []
-
-
-@router.post("/", status_code=201)
+@router.post("/config", response_model=ExamConfigResponse, status_code=status.HTTP_201_CREATED)
 async def create_exam_config(
-    body: ExamConfigCreate,
+    body: ExamConfigRequest,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_session)],
 ):
@@ -46,31 +32,69 @@ async def create_exam_config(
         difficulty_mix=body.difficulty_mix,
         sections=[s.dict() for s in body.sections],
     )
-    return {"id": config.id, "name": config.name, "status": config.status, "course_id": config.course_id}
+    return ExamConfigResponse(
+        id=config.id,
+        course_id=config.course_id,
+        name=config.name,
+        total_marks=config.total_marks,
+        duration_minutes=config.duration_minutes,
+        status=config.status,
+        created_at=config.created_at,
+    )
 
 
-@router.post("/{config_id}/generate")
+@router.get("/config/{course_id}", response_model=list[ExamConfigResponse])
+async def list_exam_configs(
+    course_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    rows = ExamService(db).list_configs(current_user.id, course_id)
+    return [ExamConfigResponse(**r) for r in rows]
+
+
+@router.get("/config/{config_id}/detail", response_model=ExamConfigDetailResponse)
+async def get_exam_config_detail(
+    config_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    return ExamService(db).get_config_detail(config_id, current_user.id)
+
+
+@router.put("/config/{config_id}", response_model=ExamConfigDetailResponse)
+async def update_exam_config(
+    config_id: int,
+    body: ExamConfigRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    return ExamService(db).update_config(
+        config_id=config_id,
+        user_id=current_user.id,
+        name=body.name,
+        total_marks=body.total_marks,
+        duration_minutes=body.duration_minutes,
+        difficulty_mix=body.difficulty_mix,
+        sections=[s.dict() for s in body.sections] if body.sections is not None else None,
+    )
+
+
+@router.delete("/config/{config_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_exam_config(
+    config_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    ExamService(db).delete_config(config_id, current_user.id)
+
+
+# ── Generate paper ────────────────────────────────────────────────────────────
+
+@router.post("/config/{config_id}/generate")
 async def generate_exam(
     config_id: int,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_session)],
 ):
     return ExamService(db).generate(config_id, current_user.id)
-
-
-@router.get("/")
-async def list_exams(
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[Session, Depends(get_session)],
-    course_id: Optional[int] = None,
-):
-    return ExamService(db).list_configs(current_user.id, course_id)
-
-
-@router.get("/{config_id}")
-async def get_exam(
-    config_id: int,
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[Session, Depends(get_session)],
-):
-    return ExamService(db).get_config(config_id, current_user.id)

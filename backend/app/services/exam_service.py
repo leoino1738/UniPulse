@@ -246,6 +246,115 @@ class ExamService:
             "paper": json.loads(config.generated_paper) if config.generated_paper else None,
         }
 
+    def get_config_detail(self, config_id: int, user_id: int) -> dict:
+        """Return config with its sections and generated paper."""
+        config = self.db.get(ExamConfig, config_id)
+        if not config or config.user_id != user_id:
+            raise HTTPException(status_code=404, detail="Not found")
+
+        sections = self.db.exec(
+            select(ExamSection)
+            .where(ExamSection.exam_config_id == config_id)
+            .order_by(ExamSection.order)
+        ).all()
+
+        return {
+            "id": config.id,
+            "name": config.name,
+            "course_id": config.course_id,
+            "total_marks": config.total_marks,
+            "duration_minutes": config.duration_minutes,
+            "status": config.status,
+            "created_at": config.created_at,
+            "difficulty_mix": json.loads(config.difficulty_mix),
+            "paper": json.loads(config.generated_paper) if config.generated_paper else None,
+            "sections": [
+                {
+                    "id": s.id,
+                    "exam_config_id": s.exam_config_id,
+                    "name": s.name,
+                    "instructions": s.instructions,
+                    "question_type": s.question_type,
+                    "marks": s.marks,
+                    "question_count": s.question_count,
+                    "weight": s.weight,
+                    "order": s.order,
+                }
+                for s in sections
+            ],
+        }
+
+    def update_config(
+        self,
+        config_id: int,
+        user_id: int,
+        name: Optional[str] = None,
+        total_marks: Optional[int] = None,
+        duration_minutes: Optional[int] = None,
+        difficulty_mix: Optional[dict] = None,
+        sections: Optional[list[dict]] = None,
+    ) -> dict:
+        """Update an exam config; if sections provided, replace them entirely."""
+        config = self.db.get(ExamConfig, config_id)
+        if not config or config.user_id != user_id:
+            raise HTTPException(status_code=404, detail="Not found")
+
+        if name is not None:
+            config.name = name
+        if total_marks is not None:
+            config.total_marks = total_marks
+        if duration_minutes is not None:
+            config.duration_minutes = duration_minutes
+        if difficulty_mix is not None:
+            config.difficulty_mix = json.dumps(difficulty_mix)
+
+        if sections is not None:
+            # Replace all sections
+            existing = self.db.exec(
+                select(ExamSection).where(ExamSection.exam_config_id == config_id)
+            ).all()
+            for s in existing:
+                self.db.delete(s)
+            self.db.flush()
+
+            for i, s in enumerate(sections):
+                raw_type = s.get("question_type", ExamSectionQuestionType.MC)
+                try:
+                    q_type = ExamSectionQuestionType(raw_type)
+                except ValueError:
+                    q_type = ExamSectionQuestionType.MC
+
+                self.db.add(ExamSection(
+                    exam_config_id=config.id,
+                    name=s.get("name", f"Section {i + 1}"),
+                    instructions=s.get("instructions", ""),
+                    question_type=q_type,
+                    marks=s.get("marks", 1),
+                    question_count=s.get("question_count", 10),
+                    weight=s.get("weight", 0.0),
+                    source_topic_ids=json.dumps(s.get("topic_ids", [])),
+                    order=i,
+                ))
+
+        self.db.add(config)
+        self.db.commit()
+        self.db.refresh(config)
+        return self.get_config_detail(config_id, user_id)
+
+    def delete_config(self, config_id: int, user_id: int) -> None:
+        config = self.db.get(ExamConfig, config_id)
+        if not config or config.user_id != user_id:
+            raise HTTPException(status_code=404, detail="Not found")
+
+        sections = self.db.exec(
+            select(ExamSection).where(ExamSection.exam_config_id == config_id)
+        ).all()
+        for s in sections:
+            self.db.delete(s)
+
+        self.db.delete(config)
+        self.db.commit()
+
     def list_configs(self, user_id: int, course_id: Optional[int] = None) -> list:
         stmt = select(ExamConfig).where(ExamConfig.user_id == user_id)
         if course_id:
@@ -259,7 +368,7 @@ class ExamService:
                 "status": c.status,
                 "total_marks": c.total_marks,
                 "duration_minutes": c.duration_minutes,
-                "created_at": c.created_at.isoformat() if c.created_at else None,
+                "created_at": c.created_at,
             }
             for c in configs
         ]
