@@ -227,12 +227,12 @@ function scoreToneClasses(s: number) {
 function PastExamRow({ exam, onReview }: { exam: PastExam; onReview: () => void }) {
   const tone = scoreToneClasses(exam.score);
   return (
-    <div className="grid items-center gap-3.5 py-3 border-b border-gray-100 last:border-b-0" style={{ gridTemplateColumns: '54px 1.4fr 110px 90px 70px 80px' }}>
-      <div className={`w-[54px] h-[54px] rounded-xl flex flex-col items-center justify-center font-bold ${tone.bg} ${tone.fg}`}>
+    <div className="flex flex-wrap items-center gap-3 py-3 border-b border-gray-100 last:border-b-0 md:grid md:gap-3.5" style={{ gridTemplateColumns: '54px 1.4fr 110px 90px 70px 80px' }}>
+      <div className={`w-[54px] h-[54px] rounded-xl flex flex-col items-center justify-center font-bold flex-shrink-0 ${tone.bg} ${tone.fg}`}>
         <span className="text-base font-extrabold leading-none">{exam.score}%</span>
         <span className="text-[9px] font-bold tracking-wider mt-0.5 opacity-80">{exam.grade}</span>
       </div>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="text-[13.5px] font-bold text-gray-900 truncate">{exam.title}</p>
         <p className="text-[11px] text-gray-500 mt-1 inline-flex items-center gap-1.5"><IconFile /> {exam.source}</p>
       </div>
@@ -241,7 +241,7 @@ function PastExamRow({ exam, onReview }: { exam: PastExam; onReview: () => void 
       </span>
       <span className="text-[12px] text-gray-500 inline-flex items-center gap-1"><IconClock /> {exam.time}</span>
       <span className="text-[11.5px] text-gray-400">{exam.date}</span>
-      <button onClick={onReview} className="h-8 px-3 rounded-lg border border-gray-200 bg-white text-[#023e8a] text-[12px] font-semibold inline-flex items-center gap-1.5 hover:bg-[#023e8a]/5 hover:border-[#023e8a]">
+      <button onClick={onReview} className="h-11 md:h-8 px-3 rounded-lg border border-gray-200 bg-white text-[#023e8a] text-[12px] font-semibold inline-flex items-center gap-1.5 hover:bg-[#023e8a]/5 hover:border-[#023e8a]">
         Review <IconArrowRight />
       </button>
     </div>
@@ -289,7 +289,7 @@ function SetupView(p: SetupProps) {
 
   return (
     <>
-      <div className="grid gap-5 mb-6" style={{ gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)' }}>
+      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-5 mb-6">
         {/* Library picker */}
         <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-6">
           <div className="flex items-center gap-2.5 mb-1">
@@ -408,7 +408,7 @@ function SetupView(p: SetupProps) {
 
       {/* Ready banner */}
       {p.generated && (
-        <div className="relative overflow-hidden rounded-2xl mb-6 p-6 text-white flex items-center gap-5 shadow-xl"
+        <div className="relative overflow-hidden rounded-2xl mb-6 p-6 text-white flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 shadow-xl"
           style={{ background: 'linear-gradient(135deg, #03045E 0%, #023e8a 55%, #006AA3 100%)' }}>
           <div className="absolute -right-5 -top-8 w-52 h-52 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(165,230,243,0.35), transparent 60%)' }} />
           <div className="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center flex-shrink-0">
@@ -419,7 +419,7 @@ function SetupView(p: SetupProps) {
               <IconSparkle /> Generated exam ready
             </span>
             <h2 className="text-[22px] font-extrabold tracking-tight">{cls?.name ?? 'Mock exam'} — generated</h2>
-            <div className="flex flex-wrap gap-5 mt-1.5 text-[12px] font-semibold text-white/85">
+            <div className="flex flex-wrap gap-x-5 gap-y-1.5 mt-1.5 text-[12px] font-semibold text-white/85">
               <span className="inline-flex items-center gap-1.5"><IconCheck /> {p.qCount} questions</span>
               <span className="inline-flex items-center gap-1.5"><IconClock /> {p.duration}</span>
               <span className="inline-flex items-center gap-1.5">🎯 {p.difficulty} difficulty</span>
@@ -428,7 +428,7 @@ function SetupView(p: SetupProps) {
           </div>
           <button
             onClick={p.onGenerate}
-            className="bg-white text-[#023e8a] font-extrabold text-sm h-12 px-5 rounded-xl inline-flex items-center gap-2 shadow-lg hover:-translate-y-0.5 transition-transform flex-shrink-0"
+            className="bg-white text-[#023e8a] font-extrabold text-sm h-11 md:h-12 px-5 rounded-xl inline-flex items-center justify-center gap-2 shadow-lg hover:-translate-y-0.5 transition-transform flex-shrink-0 self-start sm:self-auto"
           >
             Start Exam <IconArrowRight />
           </button>
@@ -533,13 +533,14 @@ function SessionView(p: SessionProps) {
   const timeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   const urgent = timeLeft < 5 * 60;
 
+  // On <lg widths the navigator rail sits ABOVE the question column so the question-number bubbles stay visible without scrolling past a tall question card.
   return (
-    <div className="grid gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr) 280px' }}>
-      <div className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden">
-        <div className="px-6 py-3.5 border-b border-gray-100 flex items-center justify-between" style={{ background: 'linear-gradient(180deg, #fbfcfe, #fff)' }}>
-          <div className="flex items-center gap-3.5">
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-5">
+      <div className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden order-2 lg:order-1 min-w-0">
+        <div className="px-4 md:px-6 py-3.5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2" style={{ background: 'linear-gradient(180deg, #fbfcfe, #fff)' }}>
+          <div className="flex flex-wrap items-center gap-2 md:gap-3.5 min-w-0">
             <span className="text-[11px] font-bold tracking-wide px-2.5 py-1 rounded-full bg-[#023e8a]/10 text-[#023e8a]">{p.classCode}</span>
-            <span className="font-bold text-[14px] tracking-tight">
+            <span className="font-bold text-[14px] tracking-tight min-w-0">
               {p.examTitle}
               <span className="font-medium text-[12px] text-gray-500 ml-1.5">· {p.questions.length} questions · {p.durationLabel}</span>
             </span>
@@ -549,11 +550,11 @@ function SessionView(p: SessionProps) {
           </span>
         </div>
 
-        <div className="px-6 pt-3.5 flex items-center gap-3.5">
+        <div className="px-4 md:px-6 pt-3.5 flex items-center gap-3.5">
           <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
             <div className="h-full" style={{ width: `${(current / p.questions.length) * 100}%`, background: 'linear-gradient(90deg, #023e8a, #006AA3)' }} />
           </div>
-          <span className="text-[12px] font-semibold text-gray-500 min-w-[120px] text-right">Question {current} of {p.questions.length}</span>
+          <span className="text-[12px] font-semibold text-gray-500 min-w-[100px] md:min-w-[120px] text-right">Question {current} of {p.questions.length}</span>
         </div>
 
         <div className="px-7 py-6">
@@ -565,7 +566,7 @@ function SessionView(p: SessionProps) {
           <h2 className="text-[20px] font-extrabold tracking-tight leading-snug text-gray-900 mb-5" dangerouslySetInnerHTML={{ __html: q.text }} />
 
           {q.type === 'mcq' ? (
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {q.options?.map((o, i) => {
                 const on = q.answer === i;
                 return (
@@ -599,22 +600,22 @@ function SessionView(p: SessionProps) {
             </div>
           )}
 
-          <div className="flex justify-between items-center mt-5 pt-4 border-t border-gray-100">
-            <div className="flex gap-2">
-              <button onClick={() => goTo(current - 1)} disabled={current === 1} className="h-10 px-3.5 rounded-lg border border-gray-200 text-[13px] font-semibold text-gray-700 inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50">
+          <div className="flex flex-wrap justify-between items-center gap-2 mt-5 pt-4 border-t border-gray-100">
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => goTo(current - 1)} disabled={current === 1} className="h-11 md:h-10 px-3.5 rounded-lg border border-gray-200 text-[13px] font-semibold text-gray-700 inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50">
                 <IconChevLeft /> Previous
               </button>
-              <button onClick={() => { update({ state: 'skip', answer: null }); if (current < p.questions.length) goTo(current + 1); }} className="h-10 px-3.5 rounded-lg text-[13px] font-semibold text-gray-500 hover:bg-gray-50">
+              <button onClick={() => { update({ state: 'skip', answer: null }); if (current < p.questions.length) goTo(current + 1); }} className="h-11 md:h-10 px-3.5 rounded-lg text-[13px] font-semibold text-gray-500 hover:bg-gray-50">
                 Skip for now
               </button>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {current < p.questions.length && (
-                <button onClick={() => goTo(current + 1)} className="h-10 px-4 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-[13px] font-semibold inline-flex items-center gap-1.5">
+                <button onClick={() => goTo(current + 1)} className="h-11 md:h-10 px-4 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-[13px] font-semibold inline-flex items-center gap-1.5">
                   Next <IconArrowRight />
                 </button>
               )}
-              <button onClick={p.onSubmit} className="h-10 px-4 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[13px] font-bold">
+              <button onClick={p.onSubmit} className="h-11 md:h-10 px-4 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[13px] font-bold">
                 Submit exam
               </button>
             </div>
@@ -623,7 +624,7 @@ function SessionView(p: SessionProps) {
       </div>
 
       {/* Navigator */}
-      <aside className="rounded-2xl bg-white border border-gray-100 shadow-sm p-4 sticky top-5 self-start">
+      <aside className="rounded-2xl bg-white border border-gray-100 shadow-sm p-4 lg:sticky lg:top-5 self-start order-1 lg:order-2">
         <h4 className="font-extrabold text-[13px] tracking-tight">Question navigator</h4>
         <p className="text-[11.5px] text-gray-500 mt-0.5 mb-3.5">Jump between questions or skip and return.</p>
 
@@ -673,9 +674,9 @@ function ResultsView({ onRetake, onBack }: { onRetake: () => void; onBack: () =>
   const circumference = 2 * Math.PI * 56;
   const offset = circumference * (1 - 0.72);
   return (
-    <div className="grid gap-5 mb-5" style={{ gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)' }}>
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-5 mb-5">
       <div className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden">
-        <div className="p-6 flex items-center gap-5 text-white" style={{ background: 'linear-gradient(135deg, #03045E, #023e8a 55%, #006AA3)' }}>
+        <div className="p-6 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 text-white" style={{ background: 'linear-gradient(135deg, #03045E, #023e8a 55%, #006AA3)' }}>
           <div className="relative w-[120px] h-[120px] flex-shrink-0">
             <svg width="120" height="120" viewBox="0 0 130 130" className="-rotate-90">
               <circle cx="65" cy="65" r="56" stroke="rgba(255,255,255,.18)" strokeWidth="10" fill="none" />
@@ -696,7 +697,7 @@ function ResultsView({ onRetake, onBack }: { onRetake: () => void; onBack: () =>
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-5 px-6 py-5 bg-gray-50/60 border-t border-gray-100">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5 px-4 md:px-6 py-5 bg-gray-50/60 border-t border-gray-100">
           {[
             { lbl: 'MCQ section',     val: '10 / 12',   pct: 83, color: '#059669' },
             { lbl: 'Written section', val: '4.4 / 8',   pct: 55, color: '#f59e0b' },
@@ -712,11 +713,11 @@ function ResultsView({ onRetake, onBack }: { onRetake: () => void; onBack: () =>
           ))}
         </div>
 
-        <div className="px-6 py-4 flex gap-2.5 border-t border-gray-100">
-          <button onClick={onBack} className="flex-1 h-10 rounded-lg border border-gray-200 hover:bg-gray-50 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5">
+        <div className="px-4 md:px-6 py-4 flex flex-col sm:flex-row gap-2.5 border-t border-gray-100">
+          <button onClick={onBack} className="flex-1 h-11 md:h-10 rounded-lg border border-gray-200 hover:bg-gray-50 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5">
             ↓ Download results
           </button>
-          <button onClick={onRetake} className="flex-1 h-10 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5">
+          <button onClick={onRetake} className="flex-1 h-11 md:h-10 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5">
             ↻ Retake exam
           </button>
         </div>
@@ -786,9 +787,9 @@ function ConfirmSubmit({ answered, total, onCancel, onConfirm }: { answered: num
             You've answered {answered} of {total} questions and {total - answered} are unanswered. Once submitted you can't change your answers, but you'll get AI feedback right away.
           </p>
         </div>
-        <div className="px-5 py-3.5 bg-gray-50 border-t border-gray-100 flex justify-end gap-2">
-          <button onClick={onCancel}  className="h-10 px-4 rounded-lg border border-gray-200 text-[13px] font-semibold text-gray-700 hover:bg-white">Keep going</button>
-          <button onClick={onConfirm} className="h-10 px-4 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[13px] font-semibold">Submit anyway</button>
+        <div className="px-5 py-3.5 bg-gray-50 border-t border-gray-100 flex flex-col sm:flex-row sm:justify-end gap-2">
+          <button onClick={onCancel}  className="h-11 md:h-10 px-4 rounded-lg border border-gray-200 text-[13px] font-semibold text-gray-700 hover:bg-white">Keep going</button>
+          <button onClick={onConfirm} className="h-11 md:h-10 px-4 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[13px] font-semibold">Submit anyway</button>
         </div>
       </div>
     </div>
@@ -853,10 +854,10 @@ export default function ExamPracticePage() {
       <div className="flex">
         <AppSidebar />
 
-        <main className="flex-1 p-8 min-w-0 max-w-[1400px]">
+        <main className="flex-1 p-4 md:p-6 lg:p-8 min-w-0 max-w-[1400px]">
           <div className="flex items-start justify-between gap-4 flex-wrap mb-5">
             <div>
-              <h1 className="text-3xl font-extrabold tracking-tight">
+              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
                 {view === 'session' ? `${currentClass?.code ?? 'Mock'} exam in session` : view === 'results' ? 'Exam Results' : 'Exam Practice'}
               </h1>
               <p className="text-sm text-gray-500 mt-1">
@@ -865,14 +866,14 @@ export default function ExamPracticePage() {
                 {view === 'results' && `${currentClass?.code ?? ''} · Submitted just now`}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {view !== 'setup' && (
-                <button onClick={() => setView('setup')} className="h-10 px-4 rounded-lg text-sm font-semibold text-gray-500 hover:bg-gray-100 inline-flex items-center gap-1.5">
+                <button onClick={() => setView('setup')} className="h-11 md:h-10 px-4 rounded-lg text-sm font-semibold text-gray-500 hover:bg-gray-100 inline-flex items-center gap-1.5">
                   <IconChevLeft /> Back to setup
                 </button>
               )}
               {view === 'setup' && (
-                <button onClick={handleGenerate} disabled={selectedMaterials.size === 0} className="h-10 px-4 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                <button onClick={handleGenerate} disabled={selectedMaterials.size === 0} className="h-11 md:h-10 px-4 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
                   <IconPlus /> New Exam
                 </button>
               )}
