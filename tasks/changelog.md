@@ -1,5 +1,58 @@
 # Changelog
 
+## Round 10: Exam Practice Page Responsive
+*Date: 2026-05-28*
+
+Bring the new `/exam-practice` page (Alit's commit `7324947`, 934 lines) in line with the rounds 0–9 responsive system. The page was desktop-only — exactly one responsive class across the whole file at the start. Single file edited: `frontend/src/pages/exam-practice-page.tsx`. No global shell, context, or backend changes. Workflow: dev subagent implemented the changes, QA subagent audited (read-only) and returned READY FOR MERGE with all 16 checks passing.
+
+### Edits
+
+- Edit A (L230 PastExamRow) — Fixed 6-col `gridTemplateColumns: '54px 1.4fr 110px 90px 70px 80px'` switched to `flex flex-wrap items-center gap-3 ... md:grid md:gap-3.5`. The inline `gridTemplateColumns` style remains but is only honored when `md:grid` is active (grid-template-columns is ignored on flex layouts). Score tile gains `flex-shrink-0`; title row gains `min-w-0 flex-1`; Review button bumped `h-8 → h-11 md:h-8`.
+- Edit B (L292 Setup grid) — Inline `style={{ gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)' }}` replaced with Tailwind `grid grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-5`.
+- Edit C (L411 Generated-hero banner) — `flex items-center gap-5` → `flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5`. Stat row gap `gap-5` → `gap-x-5 gap-y-1.5`. Start Exam button: `h-12` → `h-11 md:h-12`, added `justify-center self-start sm:self-auto`.
+- Edit D (L537 Session grid + navigator) — Inline `style={{ gridTemplateColumns: 'minmax(0, 1fr) 280px' }}` → `grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]`. Added one-line code comment explaining the choice. Question column: `order-2 lg:order-1 min-w-0`. Navigator aside: `order-1 lg:order-2`, sticky behavior gated `lg:sticky lg:top-5` (not sticky on mobile, where the rail sits above the question). On `<lg` the navigator sits ABOVE the question column so the question-number bubbles stay visible without scrolling past a tall question card.
+- Edit E (L539–L556 Session header strip) — Outer row `px-6` → `px-4 md:px-6` with `flex-wrap items-center justify-between gap-2`. Inner pill row gains `flex-wrap items-center gap-2 md:gap-3.5 min-w-0`. Question-count strip `min-w-[120px]` → `min-w-[100px] md:min-w-[120px]`. Title span gains `min-w-0`.
+- Edit F (L568 MCQ options) — `grid grid-cols-2 gap-2.5` → `grid grid-cols-1 sm:grid-cols-2 gap-2.5`.
+- Edit G (L600 Session nav buttons) — `flex justify-between items-center` → `flex flex-wrap justify-between items-center gap-2`. Both button groups gain `flex-wrap`. Prev / Skip / Next / Submit-exam all bumped `h-10 → h-11 md:h-10`.
+- Edit H (L674 Results grid) — Inline `style={{ gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)' }}` → `grid grid-cols-1 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-5 mb-5`.
+- Edit I (L678 Results hero) — `flex items-center gap-5` → `flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5`.
+- Edit J (L697 Results stats row) — `grid grid-cols-3 gap-5 px-6` → `grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5 px-4 md:px-6`.
+- Edit K (L713 Results footer buttons) — `flex gap-2.5 px-6` → `flex flex-col sm:flex-row gap-2.5 px-4 md:px-6`. Both buttons `h-10 → h-11 md:h-10`.
+- Edit L (L789 ConfirmSubmit footer) — `flex justify-end gap-2` → `flex flex-col sm:flex-row sm:justify-end gap-2`. Both buttons `h-10 → h-11 md:h-10`.
+- Edit M (L856 Main padding) — `p-8` → `p-4 md:p-6 lg:p-8` (matches Round 4 page-shell pattern).
+- Edit N (L859 h1) — `text-3xl` → `text-2xl md:text-3xl` (matches Round 5 dashboard/notes ramp).
+- Edit O (L868 Page-level CTA group) — `flex gap-2` → `flex flex-wrap gap-2`. Back-to-setup and New-Exam buttons `h-10 → h-11 md:h-10`.
+
+### Behavior table
+
+| Viewport | Setup view | Session view | Results view | PastExamRow |
+| --- | --- | --- | --- | --- |
+| `<sm` (<640) | single column, MCQ options 1-col, hero stacks, CTAs full-width | navigator on top, question below, MCQ options 1-col, header strip wraps | single column, stats 1-col, footer buttons stack | flex-wrap card, score tile left, metadata pills wrap |
+| `sm–md` (640–899) | single column, MCQ 2-col, hero inline, footer buttons inline | same as `<sm` but MCQ 2-col, stats 3-col | stats 3-col, footer buttons inline | unchanged |
+| `md–lg` (900–1179) | 2-col Setup grid kicks in | navigator still on top, question below | single column, stats 3-col | 6-col grid template applies |
+| `≥lg` (≥1180) | 2-col Setup grid | 2-col Session with sticky 280px navigator rail on the right | 2-col Results (1.6fr / 1fr) | 6-col grid template applies |
+
+### Verification
+
+- `cd frontend && npx tsc --noEmit` → clean (no output).
+- `cd frontend && npm run lint` → 106 problems (97 errors, 9 warnings) — matches baseline exactly. Zero new issues.
+- `grep -cE '\bmd:|\blg:|\bxl:|\bsm:' frontend/src/pages/exam-practice-page.tsx` → 1 → 31.
+- `git diff --name-only develop` → only `frontend/src/pages/exam-practice-page.tsx` and the unrelated handoff.md modification.
+- QA subagent audit (read-only Explore agent): all 16 checklist items PASS, zero FAIL / UNCERTAIN / MISSED. Confirmed:
+  - All `sm:` / `md:` / `lg:` / `xl:` classes resolve against the project's content-driven thresholds (`640 / 900 / 1180 / 1400`).
+  - Inline `gridTemplateColumns` remaining on PastExamRow only applies when `md:grid` is active.
+  - `min-w-0` correctly applied to truncating flex children (PastExamRow title L235, SessionView header title L543, Results header text L690).
+  - Identity preserved: `#023e8a` lead, `#03045E` navy, `#006AA3`, `#A5E6F3` accents; `rounded-lg / xl / 2xl / full` radius ladder; no new colors or easing curves.
+  - ClassPicker (L102) `grid-cols-2 md:grid-cols-3 xl:grid-cols-5` and SourceDropdown popover untouched (already responsive).
+
+### Not verified without browser
+
+- Visual confirmation that PastExamRow's flex-wrap card layout fits cleanly at 375px (Confirmed statically; spot-check by walking through it in a real browser).
+- Visual confirmation that the SessionView navigator-above-question reorder feels right on a phone (e.g., does the user scroll past the navigator on every question, or does it tuck out of the way naturally).
+- Touch interaction on the Setup view's "New Exam" button at 375px (confirmed `h-11 md:h-10` — 44px tap target on mobile — but only real-device QA confirms thumb reach).
+- Real-device QA on iOS Safari and Android Chrome — still pending across all rounds 0–10 per the handoff caveat.
+- Modal overflow behavior of ConfirmSubmit on viewports between 375 and 640 (modal uses `max-w-md` overlay so theoretically fine, but unverified visually).
+
 ## Round 9: AI Tutor Chat-History Overlay (Mobile)
 *Date: 2026-05-27*
 

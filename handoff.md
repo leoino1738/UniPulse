@@ -121,12 +121,20 @@ Prompts live in `services/ai/system_prompts/`.
 
 **Contexts**
 
-`AuthContext` — global auth state and token management.
+- `AuthContext` — global auth state and token management.
+- `SidebarDrawerContext` — global mobile-drawer state for `AppSidebar` + lightweight overlay coordinator. Exposes `registerOverlay(id, close)` / `closeOthers(id)` so opening any drawer/dropdown auto-closes the others (mobile UX: one overlay at a time). Five registered surfaces: `app-sidebar`, `topbar-menu`, `topbar-avatar`, `notes-list`, `notes-ai`, `ai-tutor-history`.
+
+**Responsive design system** (rounds 0–9)
+
+- Content-driven Tailwind breakpoints in `tailwind.config.js`: `sm=640`, `md=900`, `lg=1180`, `xl=1400` (shifted up from defaults because the app's content density cramps at the stock 768/1024).
+- Identity vocabulary captured in `tasks/identity.md` — brand palette (`#023e8a` lead, `#03045E` deep navy), Inter weight-heavy type ramp, ease-out-expo motion @ 150/200ms, `rounded-lg`/`rounded-xl`/`rounded-2xl` radius ladder.
+- AppSidebar collapses to a translate-x drawer below `md`. AppTopBar tabs collapse to a "Menu" dropdown below `lg`. Notes page goes editor-only → editor+list → full 3-column as viewport widens. AI tutor chat history is an inline width-collapse at `lg+` and a no-backdrop translate-x overlay at `<lg`.
 
 ---
 
 ## What's Recently Landed (since the prior handoff was deleted)
 
+- **Responsive design pass (rounds 0–9, `feature/ux-polish`)** — full mobile/tablet support from 375px up. Custom Tailwind screens (`md=900`, `lg=1180`, `xl=1400`). AppSidebar drawer + hamburger; AppTopBar tabs → Menu dropdown below `lg`. Notes page reflows from 3-column inline to drawer-based at narrow widths. AI tutor chat history is a no-backdrop overlay on mobile (doesn't push chat sideways). Practice Questions' page-local sidebar swapped for the global `AppSidebar`. Five-overlay mutual-exclusion coordinator on `SidebarDrawerContext`. Dashboard grids, Classes card grid, page-title type ramp, touch-target bumps (≥44px), `max-w-prose` on note editor. Identity captured in `tasks/identity.md`; per-round detail in `tasks/changelog.md`.
 - Notes editing — user_content column, PATCH/reset endpoints, full notes-page rewrite with Save/Regenerate
 - Attempt history — `GET /api/study/questions/attempts/{course_id}` + wired PastSets
 - Lecture timeline UI — topics, transcript, executive summary; file type labels; transcript segment filter
@@ -163,7 +171,7 @@ Prompts live in `services/ai/system_prompts/`.
 - **CI/CD** — `feature/ci-pipeline` branch exists but not merged
 - **Staging deploy** — DigitalOcean env set up but not live
 - **E2E tests** — only unit/integration; no Playwright
-- **Mobile responsive** — desktop-only layout
+- ~~**Mobile responsive** — desktop-only layout~~ ✅ Landed in `feature/ux-polish` (rounds 0–9). Pending merge to develop. Not yet hardware-validated on iOS Safari / Android Chrome — real-device QA still to do.
 
 ---
 
