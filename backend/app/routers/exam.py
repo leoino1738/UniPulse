@@ -160,3 +160,38 @@ async def get_exam_submission(
     db: Annotated[Session, Depends(get_session)],
 ):
     return ExamService(db).get_submission(paper_id, current_user.id)
+
+
+@router.post("/{paper_id}/submit")
+async def submit_exam(
+    paper_id: int,
+    body: dict,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    from services.exam_marking_service import ExamMarkingService
+    return ExamMarkingService(db).submit_answers(
+        paper_id=paper_id,
+        user_id=current_user.id,
+        answers=body.get("answers", {}),
+    )
+
+
+@router.post("/submission/{submission_id}/mark")
+async def mark_submission(
+    submission_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    from services.exam_marking_service import ExamMarkingService
+    return ExamMarkingService(db).mark_submission(submission_id, current_user.id)
+
+
+@router.get("/submission/{submission_id}")
+async def get_submission_result(
+    submission_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_session)],
+):
+    from services.exam_marking_service import ExamMarkingService
+    return ExamMarkingService(db).get_result(submission_id, current_user.id)
