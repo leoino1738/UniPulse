@@ -83,7 +83,10 @@ class ExamService:
     def generate(self, config_id: int, user_id: int) -> dict:
         """Assemble the exam paper from the question pool."""
         config = self._get_config(config_id, user_id)
-        paper = self._assemble_paper(config)
+        previously_used = self._get_previously_used_ids(config.id)
+        if previously_used:
+            logger.info(f"Config {config.id}: {len(previously_used)} questions used in previous papers, will avoid overlap")
+        paper = self._assemble_paper(config, previously_used_ids=previously_used)
 
         paper_number = self._next_paper_number(config.id)
         paper_row = GeneratedExamPaper(
@@ -502,7 +505,7 @@ class ExamService:
             raise HTTPException(status_code=404, detail="Exam paper not found")
         return paper
 
-    def _assemble_paper(self, config: ExamConfig) -> dict:
+    def _assemble_paper(self, config: ExamConfig, previously_used_ids: set[int] | None = None) -> dict:
         difficulty_mix = json.loads(config.difficulty_mix)
 
         materials = self.db.exec(
@@ -530,7 +533,23 @@ class ExamService:
         ).all()
 
         assembled_sections = []
-        all_used_ids: set[int] = set()
+        all_used_ids: set[int] = set(previously_used_ids or set())
+        if all_used_ids:
+            # Check if we have enough questions to avoid all overlaps
+            total_needed = sum(s.question_count for s in sections)
+            available = self.db.exec(
+                select(func.count(GeneratedQuestion.id)).where(
+                    GeneratedQuestion.course_id == config.course_id,
+                    GeneratedQuestion.id.not_in(all_used_ids) if all_used_ids else True,
+                )
+            ).one()
+            if available < total_needed:
+                logger.warning(
+                    f"Config {config.id}: only {available} fresh questions available but {total_needed} needed. "
+                    f"Some overlap with previous papers is expected."
+                )
+                # Allow overlap by clearing some old IDs
+                all_used_ids = set()
 
         for section in sections:
             questions = self._assemble_section(
@@ -576,6 +595,26 @@ class ExamService:
                     continue
                 answers[str(question_id)] = answer
         return answers
+
+
+    def _get_previously_used_ids(self, config_id: int) -> set[int]:
+        """Collect all question IDs used in previous papers for this config."""
+        previous_papers = self.db.exec(
+            select(GeneratedExamPaper).where(
+                GeneratedExamPaper.exam_config_id == config_id
+            )
+        ).all()
+        used_ids = set()
+        for paper in previous_papers:
+            try:
+                paper_data = json.loads(paper.questions)
+                for section in paper_data.get('sections', []):
+                    for q in section.get('questions', []):
+                        if q.get('id') is not None:
+                            used_ids.add(q['id'])
+            except (json.JSONDecodeError, TypeError):
+                continue
+        return used_ids
 
     def _next_paper_number(self, config_id: int) -> int:
         max_number = self.db.exec(
