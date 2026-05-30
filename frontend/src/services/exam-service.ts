@@ -35,3 +35,36 @@ export async function getExamSubmission(
     throw err;
   }
 }
+
+export interface QuestionResult {
+  question_id: number | null;
+  question_text: string;
+  question_type: string;
+  marks_available: number;
+  marks_awarded: number;
+  score_percentage: number;
+  student_answer: string;
+  model_answer_shown: string;
+  feedback: string;
+  detail: Record<string, unknown> | null;
+}
+
+export interface MarkingResult {
+  submission_id: number;
+  total_marks_awarded: number;
+  total_marks_available: number;
+  score_percentage: number;
+  grade: string;
+  question_results: QuestionResult[];
+  marked_at: string;
+}
+
+export async function markExamSubmission(submissionId: number): Promise<MarkingResult> {
+  const res = await api.post(`/api/exams/submission/${submissionId}/mark`);
+  return res.data;
+}
+
+export async function getMarkingResult(submissionId: number): Promise<MarkingResult> {
+  const res = await api.get(`/api/exams/submission/${submissionId}`);
+  return res.data;
+}

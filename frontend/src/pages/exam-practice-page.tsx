@@ -5,7 +5,8 @@ import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';
 import { getCourseMaterials } from '../services/course-service';
 import type { Course, CourseMaterial } from '../services/course-service';
-import { submitExamPaper, getExamSubmission } from '../services/exam-service';
+import { submitExamPaper, getExamSubmission, markExamSubmission } from '../services/exam-service';
+import type { MarkingResult, QuestionResult } from '../services/exam-service';
 import type { ExamSubmissionResponse } from '../services/exam-service';
 
 // ─── Class colors ─────────────────────────────────────────────────────────────
@@ -673,9 +674,49 @@ function SessionView(p: SessionProps) {
 
 // ─── Results view ──────────────────────────────────────────────────────────────
 
-function ResultsView({ onRetake, onBack }: { onRetake: () => void; onBack: () => void }) {
+function ResultsView({ onRetake, onBack, markingResult }: { onRetake: () => void; onBack: () => void; markingResult: MarkingResult | null }) {
+  const [selectedQ, setSelectedQ] = useState<number>(0);
+  const [filter, setFilter] = useState<'all' | 'incorrect' | 'partial'>('all');
+
+  if (!markingResult) {
+    return (
+      <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-8 text-center">
+        <div className="w-8 h-8 border-2 border-[#023e8a] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+        <p className="text-sm text-gray-500">Marking your exam...</p>
+      </div>
+    );
+  }
+
+  const { total_marks_awarded, total_marks_available, score_percentage, grade, question_results } = markingResult;
   const circumference = 2 * Math.PI * 56;
-  const offset = circumference * (1 - 0.72);
+  const offset = circumference * (1 - score_percentage / 100);
+
+  const gradeLabel: Record<string, string> = {
+    'A+': 'Outstanding', 'A': 'Excellent', 'B': 'Strong performance',
+    'C': 'Solid pass', 'D': 'Borderline pass', 'F': 'Needs improvement',
+  };
+
+  function markStatus(q: QuestionResult): 'ok' | 'partial' | 'no' {
+    if (q.marks_awarded >= q.marks_available) return 'ok';
+    if (q.marks_awarded > 0) return 'partial';
+    return 'no';
+  }
+
+  const filtered = question_results.filter(q => {
+    if (filter === 'incorrect') return markStatus(q) === 'no';
+    if (filter === 'partial') return markStatus(q) === 'partial';
+    return true;
+  });
+
+  const mcResults = question_results.filter(q => q.question_type === 'multiple_choice' || q.question_type === 'MC');
+  const writtenResults = question_results.filter(q => q.question_type !== 'multiple_choice' && q.question_type !== 'MC');
+  const mcTotal = mcResults.reduce((a, q) => a + q.marks_available, 0);
+  const mcScored = mcResults.reduce((a, q) => a + q.marks_awarded, 0);
+  const wrTotal = writtenResults.reduce((a, q) => a + q.marks_available, 0);
+  const wrScored = writtenResults.reduce((a, q) => a + q.marks_awarded, 0);
+
+  const activeQ = question_results[selectedQ] || null;
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-5 mb-5">
       <div className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden">
@@ -683,28 +724,24 @@ function ResultsView({ onRetake, onBack }: { onRetake: () => void; onBack: () =>
           <div className="relative w-[120px] h-[120px] flex-shrink-0">
             <svg width="120" height="120" viewBox="0 0 130 130" className="-rotate-90">
               <circle cx="65" cy="65" r="56" stroke="rgba(255,255,255,.18)" strokeWidth="10" fill="none" />
-              <circle cx="65" cy="65" r="56" stroke="#A5E6F3" strokeWidth="10" fill="none" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset} />
+              <circle cx="65" cy="65" r="56" stroke={score_percentage >= 70 ? '#A5E6F3' : score_percentage >= 50 ? '#fbbf24' : '#f87171'} strokeWidth="10" fill="none" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset} />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-[32px] font-extrabold tracking-tight">72%</span>
+              <span className="text-[32px] font-extrabold tracking-tight">{Math.round(score_percentage)}%</span>
               <span className="text-[9.5px] font-bold tracking-widest uppercase text-white/70 mt-1">Score</span>
             </div>
           </div>
           <div className="min-w-0">
-            <h2 className="text-[22px] font-extrabold tracking-tight">Credit — solid pass</h2>
-            <p className="text-[13px] text-white/80 mt-1">Mock exam · 20 questions</p>
-            <div className="flex gap-2 mt-3">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-semibold"><IconClock /> 1h 24m taken</span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-semibold">↑ +8% vs last</span>
-            </div>
+            <h2 className="text-[22px] font-extrabold tracking-tight">{grade} \u2014 {gradeLabel[grade] || grade}</h2>
+            <p className="text-[13px] text-white/80 mt-1">{total_marks_awarded} / {total_marks_available} marks \u00b7 {question_results.length} questions</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5 px-4 md:px-6 py-5 bg-gray-50/60 border-t border-gray-100">
           {[
-            { lbl: 'MCQ section',     val: '10 / 12',   pct: 83, color: '#059669' },
-            { lbl: 'Written section', val: '4.4 / 8',   pct: 55, color: '#f59e0b' },
-            { lbl: 'Overall',         val: '14.4 / 20', pct: 72, color: '#023e8a' },
+            { lbl: 'MCQ section', val: `${mcScored} / ${mcTotal}`, pct: mcTotal > 0 ? Math.round(mcScored / mcTotal * 100) : 0, color: mcTotal > 0 && mcScored / mcTotal >= 0.7 ? '#059669' : '#f59e0b' },
+            { lbl: 'Written section', val: `${wrScored} / ${wrTotal}`, pct: wrTotal > 0 ? Math.round(wrScored / wrTotal * 100) : 0, color: wrTotal > 0 && wrScored / wrTotal >= 0.7 ? '#059669' : '#f59e0b' },
+            { lbl: 'Overall', val: `${total_marks_awarded} / ${total_marks_available}`, pct: Math.round(score_percentage), color: '#023e8a' },
           ].map((b, i) => (
             <div key={i}>
               <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400">{b.lbl}</div>
@@ -718,10 +755,10 @@ function ResultsView({ onRetake, onBack }: { onRetake: () => void; onBack: () =>
 
         <div className="px-4 md:px-6 py-4 flex flex-col sm:flex-row gap-2.5 border-t border-gray-100">
           <button onClick={onBack} className="flex-1 h-11 md:h-10 rounded-lg border border-gray-200 hover:bg-gray-50 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5">
-            ↓ Download results
+            \u2190 Back to exams
           </button>
           <button onClick={onRetake} className="flex-1 h-11 md:h-10 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5">
-            ↻ Retake exam
+            \u21bb Retake exam
           </button>
         </div>
       </div>
@@ -730,46 +767,65 @@ function ResultsView({ onRetake, onBack }: { onRetake: () => void; onBack: () =>
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
           <h3 className="font-extrabold text-[14px] tracking-tight">Per-question review</h3>
           <div className="flex gap-1">
-            {['All', 'Incorrect', 'Flagged'].map((f, i) => (
-              <button key={f} className={`h-7 px-2.5 rounded-md border text-[11px] font-semibold ${i === 0 ? 'bg-[#023e8a]/10 border-[#023e8a] text-[#023e8a]' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}>{f}</button>
+            {(['all', 'incorrect', 'partial'] as const).map(f => (
+              <button key={f} onClick={() => setFilter(f)}
+                className={`h-7 px-2.5 rounded-md border text-[11px] font-semibold capitalize ${filter === f ? 'bg-[#023e8a]/10 border-[#023e8a] text-[#023e8a]' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
+                {f}
+              </button>
             ))}
           </div>
         </div>
         <div className="max-h-[340px] overflow-y-auto p-3.5">
-          {[
-            { mk: 'ok',      n: 1, t: 'Which keyword prevents method overriding?',               tp: 'mcq', d: 'Correct · 1 / 1' },
-            { mk: 'ok',      n: 2, t: 'Polymorphism is best illustrated by…',                    tp: 'mcq', d: 'Correct · 1 / 1' },
-            { mk: 'no',      n: 3, t: 'Which collection allows duplicate keys?',                  tp: 'mcq', d: 'Incorrect · 0 / 1' },
-            { mk: 'partial', n: 4, t: 'Compare composition and inheritance with an example.',     tp: 'wr',  d: 'Partial · 1.5 / 3' },
-            { mk: 'ok',      n: 5, t: 'Abstract class vs interface in Java',                      tp: 'mcq', d: 'Correct · 1 / 1' },
-            { mk: 'partial', n: 6, t: 'Explain dynamic dispatch and when it fails.',              tp: 'wr',  d: 'Partial · 2 / 3' },
-            { mk: 'no',      n: 7, t: 'Generics — bounded type usage',                            tp: 'wr',  d: 'Incomplete · 0.5 / 2' },
-          ].map(r => (
-            <div key={r.n} className="flex items-start gap-2.5 p-2.5 rounded-lg cursor-pointer hover:bg-gray-50/70">
-              <span className={`w-6 h-6 rounded-full flex items-center justify-center text-white font-extrabold text-[11px] flex-shrink-0 ${
-                r.mk === 'ok' ? 'bg-green-500' : r.mk === 'no' ? 'bg-red-500' : 'bg-amber-500'
-              }`}>{r.n}</span>
-              <div className="flex-1 min-w-0">
-                <p className="text-[12.5px] font-semibold text-gray-900 truncate">{r.t}</p>
-                <p className="text-[11px] text-gray-500 mt-0.5 inline-flex items-center gap-1.5">
-                  <span className={`text-[9.5px] font-bold uppercase tracking-wider px-1.5 py-px rounded-full ${r.tp === 'mcq' ? 'bg-[#eaf0fb] text-[#023e8a]' : 'bg-[#f5f3ff] text-violet-700'}`}>
-                    {r.tp === 'mcq' ? 'MCQ' : 'Written'}
-                  </span>
-                  · {r.d}
-                </p>
+          {filtered.map((q, i) => {
+            const status = markStatus(q);
+            const globalIdx = question_results.indexOf(q);
+            const tp = q.question_type === 'multiple_choice' || q.question_type === 'MC' ? 'mcq' : 'wr';
+            const statusLabel = status === 'ok' ? 'Correct' : status === 'partial' ? 'Partial' : 'Incorrect';
+            return (
+              <div key={i} onClick={() => setSelectedQ(globalIdx)}
+                className={`flex items-start gap-2.5 p-2.5 rounded-lg cursor-pointer hover:bg-gray-50/70 ${globalIdx === selectedQ ? 'bg-gray-50 ring-1 ring-[#023e8a]/20' : ''}`}>
+                <span className={`w-6 h-6 rounded-full flex items-center justify-center text-white font-extrabold text-[11px] flex-shrink-0 ${
+                  status === 'ok' ? 'bg-green-500' : status === 'no' ? 'bg-red-500' : 'bg-amber-500'
+                }`}>{globalIdx + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[12.5px] font-semibold text-gray-900 truncate">{q.question_text}</p>
+                  <p className="text-[11px] text-gray-500 mt-0.5 inline-flex items-center gap-1.5">
+                    <span className={`text-[9.5px] font-bold uppercase tracking-wider px-1.5 py-px rounded-full ${tp === 'mcq' ? 'bg-[#eaf0fb] text-[#023e8a]' : 'bg-[#f5f3ff] text-violet-700'}`}>
+                      {tp === 'mcq' ? 'MCQ' : 'Written'}
+                    </span>
+                    \u00b7 {statusLabel} \u00b7 {q.marks_awarded} / {q.marks_available}
+                  </p>
+                </div>
               </div>
+            );
+          })}
+        </div>
+
+        {activeQ && (
+          <div className="mx-5 mb-5 mt-1 rounded-2xl p-4 border" style={{ borderColor: 'rgba(2,62,138,0.15)', background: 'linear-gradient(135deg, rgba(3,4,94,0.04), rgba(0,106,163,0.04))' }}>
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="w-6 h-6 rounded-md bg-gradient-to-br from-[#03045E] to-[#006AA3] text-white flex items-center justify-center"><IconSparkle /></span>
+              <p className="font-bold text-[13px] text-[#023e8a]">AI feedback on Q{selectedQ + 1}</p>
+              <span className={`ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                markStatus(activeQ) === 'ok' ? 'bg-green-100 text-green-700' :
+                markStatus(activeQ) === 'partial' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'
+              }`}>{activeQ.marks_awarded} / {activeQ.marks_available}</span>
             </div>
-          ))}
-        </div>
-        <div className="mx-5 mb-5 mt-1 rounded-2xl p-4 border" style={{ borderColor: 'rgba(2,62,138,0.15)', background: 'linear-gradient(135deg, rgba(3,4,94,0.04), rgba(0,106,163,0.04))' }}>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="w-6 h-6 rounded-md bg-gradient-to-br from-[#03045E] to-[#006AA3] text-white flex items-center justify-center"><IconSparkle /></span>
-            <p className="font-bold text-[13px] text-[#023e8a]">AI Tutor feedback on Q4</p>
+            <p className="text-[13px] leading-relaxed text-slate-600 mb-3">{activeQ.feedback}</p>
+
+            {activeQ.student_answer && (
+              <div className="mb-3">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">Your answer</p>
+                <p className="text-[12px] text-gray-700 bg-white rounded-lg border border-gray-200 px-3 py-2">{activeQ.student_answer}</p>
+              </div>
+            )}
+
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#023e8a] mb-1">Model answer</p>
+              <p className="text-[12px] text-[#023e8a]/80 bg-[#023e8a]/5 rounded-lg px-3 py-2 italic">{activeQ.model_answer_shown}</p>
+            </div>
           </div>
-          <p className="text-[14px] leading-relaxed text-slate-600">
-            Good high-level definition of composition, but the example collapses into a "has-a" trivially. To pick up the remaining mark, contrast a concrete inheritance case (e.g. <em>Bird → Sparrow</em>) where overriding behaviour is the goal, vs. a composition case (e.g. <em>Car has-a Engine</em>) where you swap engines at runtime.
-          </p>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -829,6 +885,7 @@ export default function ExamPracticePage() {
   const [paperId] = useState<number | null>(null);
   const [answersBySection] = useState<Record<string, Record<string, string>>>({});
   const [submitState, setSubmitState] = useState<'idle' | 'submitting' | 'error'>('idle');
+  const [markingResult, setMarkingResult] = useState<MarkingResult | null>(null);
   const [submittedResponse, setSubmittedResponse] = useState<ExamSubmissionResponse | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   // `submittedResponse` is stored for the real-paper ResultsView to render from
@@ -974,7 +1031,7 @@ export default function ExamPracticePage() {
           )}
 
           {view === 'results' && (
-            <ResultsView onRetake={() => setView('session')} onBack={() => setView('setup')} />
+            <ResultsView markingResult={markingResult} onRetake={() => setView('session')} onBack={() => setView('setup')} />
           )}
         </main>
       </div>
