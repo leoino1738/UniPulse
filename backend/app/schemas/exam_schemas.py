@@ -120,3 +120,36 @@ class ExamSubmissionResponse(BaseModel):
     score: Optional[int] = None
     marking_result: Optional[dict] = None
     marked_at: Optional[datetime] = None
+
+
+# ── Marking result schemas ────────────────────────────────────────────────────
+
+class QuestionMarkingDetail(BaseModel):
+    key_points_covered: list[str] = []
+    key_points_missed: list[str] = []
+    criterion_scores: list[dict] = []
+    strengths: list[str] = []
+    improvements: list[str] = []
+
+
+class QuestionMarkingResult(BaseModel):
+    question_id: Optional[int] = None
+    question_text: str
+    question_type: str
+    marks_available: int
+    marks_awarded: float
+    score_percentage: float
+    student_answer: str
+    model_answer_shown: str
+    feedback: str
+    detail: Optional[QuestionMarkingDetail] = None
+
+
+class ExamMarkingResultResponse(BaseModel):
+    submission_id: int
+    total_marks_awarded: float
+    total_marks_available: int
+    score_percentage: float
+    grade: str
+    question_results: list[QuestionMarkingResult]
+    marked_at: str
