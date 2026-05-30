@@ -68,3 +68,56 @@ export async function getMarkingResult(submissionId: number): Promise<MarkingRes
   const res = await api.get(`/api/exams/submission/${submissionId}`);
   return res.data;
 }
+
+// ── Exam config & paper management ──────────────────────────────────────────
+
+export interface ExamConfigSummary {
+  id: number;
+  course_id: number;
+  name: string;
+  total_marks: number;
+  duration_minutes: number;
+  status: string;
+  created_at: string;
+}
+
+export interface PaperSummary {
+  paper_id: number;
+  exam_config_id: number;
+  paper_number: number;
+  created_at: string;
+  total_questions: number;
+  submission?: ExamSubmissionResponse | null;
+}
+
+export async function createExamConfig(data: {
+  course_id: number;
+  name: string;
+  total_marks?: number;
+  duration_minutes?: number;
+  sections: { name: string; question_type: string; marks: number; question_count: number }[];
+}): Promise<ExamConfigSummary> {
+  const res = await api.post('/api/exams/config', data);
+  return res.data;
+}
+
+export async function listExamConfigs(courseId?: number): Promise<ExamConfigSummary[]> {
+  const url = courseId ? `/api/exams/config/${courseId}` : '/api/exams/config';
+  const res = await api.get(url);
+  return Array.isArray(res.data) ? res.data : [res.data];
+}
+
+export async function generatePaper(configId: number): Promise<Record<string, unknown>> {
+  const res = await api.post(`/api/exams/${configId}/generate`);
+  return res.data;
+}
+
+export async function listPapers(configId: number): Promise<PaperSummary[]> {
+  const res = await api.get(`/api/exams/${configId}/papers`);
+  return res.data;
+}
+
+export async function getPaperDetail(paperId: number): Promise<Record<string, unknown>> {
+  const res = await api.get(`/api/exams/paper/${paperId}`);
+  return res.data;
+}

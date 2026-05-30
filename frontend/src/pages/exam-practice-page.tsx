@@ -5,7 +5,8 @@ import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';
 import { getCourseMaterials } from '../services/course-service';
 import type { Course, CourseMaterial } from '../services/course-service';
-import { submitExamPaper, getExamSubmission, markExamSubmission } from '../services/exam-service';
+import { submitExamPaper, getExamSubmission, markExamSubmission, listPapers, generatePaper, listExamConfigs } from '../services/exam-service';
+import type { PaperSummary, ExamConfigSummary } from '../services/exam-service';
 import type { MarkingResult, QuestionResult } from '../services/exam-service';
 import type { ExamSubmissionResponse } from '../services/exam-service';
 
