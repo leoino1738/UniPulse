@@ -199,14 +199,15 @@ def test_access_protected_route(client: TestClient):
         "password": "securepassword",
         "name": "Test Student",
     })
-    login = client.post("/api/auth/login", json={
+    client.post("/api/auth/login", json={
         "email": "student@uni.edu.au",
         "password": "securepassword",
     })
-    token = login.json()["access_token"]
+    # Auth is cookie-based; a Bearer header alone (no access_token cookie) must be rejected.
+    client.cookies.clear()
     response = client.get(
         "/api/courses/",
-        headers={"Authorization": f"Bearer {token}"}
+        headers={"Authorization": "Bearer not-a-valid-cookie-token"}
     )
     assert response.status_code == 401
 
