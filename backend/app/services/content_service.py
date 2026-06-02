@@ -31,7 +31,9 @@ class ContentService:
 
         course_name = course.name.replace(" ", "_")
         sanitized_email = user_email.replace("@", "_")
-        storage_key = f"Users/{sanitized_email}/Courses/{course_name}/material/{filename}"
+        storage_key = (
+            f"Users/{sanitized_email}/Courses/{course_name}/material/{filename}"
+        )
 
         storage = StorageService()
         file_url = storage.upload_file(
@@ -70,9 +72,7 @@ class ContentService:
         }
 
     def get_course_materials(self, course_id: int) -> list[dict]:
-        statement = select(CourseMaterial).where(
-            CourseMaterial.course_id == course_id
-        )
+        statement = select(CourseMaterial).where(CourseMaterial.course_id == course_id)
         materials = self.db.exec(statement).all()
         return [
             {
@@ -104,12 +104,17 @@ class ContentService:
 
         # Return cached summary if exists
         from sqlmodel import select
-        existing = self.db.exec(select(Summary).where(Summary.material_id == material_id)).first()
+
+        existing = self.db.exec(
+            select(Summary).where(Summary.material_id == material_id)
+        ).first()
         if existing:
             return existing
 
         if not material.extracted_text:
-            raise HTTPException(status_code=400, detail="Material text not yet extracted")
+            raise HTTPException(
+                status_code=400, detail="Material text not yet extracted"
+            )
 
         from services.ai.base_ai_service import call_ai, load_prompt
         from services.ai.ai_config import MODELS
@@ -134,9 +139,15 @@ class ContentService:
         )
 
         import json
+
+        # Safeguard the spec's <500-word executive-summary limit even if the
+        # model overruns: keep the first 500 words.
+        words = result.summary.split()
+        summary_text = " ".join(words[:500]) if len(words) > 500 else result.summary
+
         summary = Summary(
             material_id=material_id,
-            content=result.summary,
+            content=summary_text,
             key_concepts=json.dumps(result.key_concepts),
         )
         self.db.add(summary)

@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from sqlmodel import Session, select
 
-from models.content import CourseMaterial, Summary
+from models.content import CourseMaterial, StudyNote
 from models.course import Course
 from models.enrollment import Enrollment
 from schemas.notes_schemas import (
@@ -28,12 +28,12 @@ class NotesService:
     def generate(self, course_id: int, material_id: int) -> NotesResponse:
         """
         Generate structured study notes for a material. Idempotent — returns
-        existing notes if already generated (stored in the Summary model).
+        existing notes if already generated (stored in the StudyNote model).
         """
         material = self._fetch_material(material_id, course_id)
 
         existing = self.db.exec(
-            select(Summary).where(Summary.material_id == material_id)
+            select(StudyNote).where(StudyNote.material_id == material_id)
         ).first()
         if existing and self._has_sections(existing.content):
             return self._to_response(material, existing)
@@ -58,7 +58,7 @@ class NotesService:
             existing.updated_at = datetime.now(timezone.utc)
             self.db.add(existing)
         else:
-            existing = Summary(
+            existing = StudyNote(
                 material_id=material_id,
                 content=sections_json,
                 key_concepts=key_concepts_json,
@@ -85,7 +85,7 @@ class NotesService:
         items: list[CourseNotesListItem] = []
         for mat in materials:
             summary = self.db.exec(
-                select(Summary).where(Summary.material_id == mat.id)
+                select(StudyNote).where(StudyNote.material_id == mat.id)
             ).first()
             if summary is None or not self._has_sections(summary.content):
                 continue
@@ -105,9 +105,7 @@ class NotesService:
     def get_all_for_user(self, user_id: int) -> list[AllNotesListItem]:
         """Return notes across every course the user owns or is enrolled in."""
         owned_course_ids = set(
-            self.db.exec(
-                select(Course.id).where(Course.owner_id == user_id)
-            ).all()
+            self.db.exec(select(Course.id).where(Course.owner_id == user_id)).all()
         )
         enrolled_course_ids = set(
             self.db.exec(
@@ -118,9 +116,7 @@ class NotesService:
         if not course_ids:
             return []
 
-        courses = self.db.exec(
-            select(Course).where(Course.id.in_(course_ids))
-        ).all()
+        courses = self.db.exec(select(Course).where(Course.id.in_(course_ids))).all()
         courses_by_id = {c.id: c for c in courses}
 
         materials = self.db.exec(
@@ -130,7 +126,7 @@ class NotesService:
         items: list[AllNotesListItem] = []
         for mat in materials:
             summary = self.db.exec(
-                select(Summary).where(Summary.material_id == mat.id)
+                select(StudyNote).where(StudyNote.material_id == mat.id)
             ).first()
             if summary is None or not self._has_sections(summary.content):
                 continue
@@ -169,7 +165,7 @@ class NotesService:
         """Persist user-edited HTML for a material's notes."""
         material = self._fetch_material(material_id, course_id)
         summary = self.db.exec(
-            select(Summary).where(Summary.material_id == material_id)
+            select(StudyNote).where(StudyNote.material_id == material_id)
         ).first()
         if summary is None:
             raise HTTPException(
@@ -195,7 +191,7 @@ class NotesService:
         """Clear the user-edited content so the AI-generated version is shown."""
         material = self._fetch_material(material_id, course_id)
         summary = self.db.exec(
-            select(Summary).where(Summary.material_id == material_id)
+            select(StudyNote).where(StudyNote.material_id == material_id)
         ).first()
         if summary is None:
             raise HTTPException(
@@ -277,7 +273,9 @@ class NotesService:
         except (json.JSONDecodeError, ValueError):
             return []
 
-    def _to_response(self, material: CourseMaterial, summary: Summary) -> NotesResponse:
+    def _to_response(
+        self, material: CourseMaterial, summary: StudyNote
+    ) -> NotesResponse:
         raw_sections = self._parse_sections(summary.content)
         sections = [
             NoteSectionResponse(

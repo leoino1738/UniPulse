@@ -52,10 +52,10 @@ class TranscriptSegment(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     transcript_id: int = Field(foreign_key="transcripts.id", index=True)
-    index: int          # ordering: 0, 1, 2, ...
-    start_time: float   # seconds, e.g. 2.34
-    end_time: float     # seconds, e.g. 8.91
-    text: str           # "Today we cover neural networks..."
+    index: int  # ordering: 0, 1, 2, ...
+    start_time: float  # seconds, e.g. 2.34
+    end_time: float  # seconds, e.g. 8.91
+    text: str  # "Today we cover neural networks..."
 
 
 class Topic(SQLModel, table=True):
@@ -63,9 +63,9 @@ class Topic(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     material_id: int = Field(foreign_key="course_materials.id", index=True)
-    title: str                      # e.g. "Introduction to Backpropagation"
-    start_time: float               # seconds
-    end_time: float                 # seconds
+    title: str  # e.g. "Introduction to Backpropagation"
+    start_time: float  # seconds
+    end_time: float  # seconds
     summary: Optional[str] = None  # AI-generated summary of this topic
 
 
@@ -89,3 +89,20 @@ class Chunk(SQLModel, table=True):
     title: str
     content: str
     source_slide_numbers: str  # JSON list, e.g. "[1, 2, 3]"
+
+
+class StudyNote(SQLModel, table=True):
+    """Structured study notes for a material (Module 3).
+
+    Kept separate from ``Summary`` (the Module 1 lecture/executive summary) so the
+    two features never overwrite each other's row.
+    """
+
+    __tablename__ = "study_notes"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    material_id: int = Field(foreign_key="course_materials.id", unique=True)
+    content: str  # JSON list of note sections
+    key_concepts: Optional[str] = None  # JSON list
+    user_content: Optional[str] = None  # user-edited HTML; overrides content if set
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
