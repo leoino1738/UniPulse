@@ -20,9 +20,14 @@ def make_cache_key(
     count: int,
     difficulty: str,
     question_types: List[str],
+    chunk_id: Optional[int] = None,
 ) -> str:
     types_part = "_".join(sorted(question_types))
-    return f"questions:{material_id}:{count}:{difficulty}:{types_part}"
+    key = f"questions:{material_id}:{count}:{difficulty}:{types_part}"
+    # Per-chunk generation must not collide on the same material-level key.
+    if chunk_id is not None:
+        key = f"{key}:chunk{chunk_id}"
+    return key
 
 
 def get_cached_questions(key: str) -> Optional[list]:

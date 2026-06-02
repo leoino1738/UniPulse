@@ -4,12 +4,18 @@ import json
 import logging
 from typing import Any
 
-from pydantic import ValidationError
 from sqlmodel import Session, select
 
+from models.content import Chunk
 from models.question import Difficulty, GeneratedQuestion, QuestionType
 from schemas.question_schemas import QuestionGenerationRequest
 from services.ai.question_generator import AIQuestion, generate_questions
+
+# Spec M2-R3: generate 3–5 questions per section (chunk).
+MIN_PER_SECTION = 3
+MAX_PER_SECTION = 5
+# Bound AI calls for very large decks.
+MAX_SECTIONS = 20
 
 logger = logging.getLogger(__name__)
 
@@ -18,9 +24,7 @@ class QuestionGenerationService:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    
     # Public API
-    
 
     def generate(
         self,
@@ -29,26 +33,63 @@ class QuestionGenerationService:
         #  fetch source material
         material = self._fetch_material(request.source_material_id, request.course_id)
 
-        #call AI layer
-        ai_questions: list[AIQuestion] = generate_questions(
-            content=(material.extracted_text or "")[:6000],
-            count=request.count,
-            difficulty=request.difficulty,
-            question_types=request.question_types,
-            material_id=request.source_material_id,
-        )
+        # Generate per section (chunk) so each question can be attributed back to
+        # the slide/page it came from. request.count is treated as a per-section
+        # target, clamped to the spec's 3–5 range.
+        per_section = max(MIN_PER_SECTION, min(MAX_PER_SECTION, request.count))
 
-        # map and validate each AIQuestion to generatedquestion row
+        chunks = self.db.exec(
+            select(Chunk)
+            .where(Chunk.material_id == request.source_material_id)
+            .order_by(Chunk.order_index)
+        ).all()
+        sections = list(chunks[:MAX_SECTIONS])
+
         valid_rows: list[GeneratedQuestion] = []
         discarded = 0
+        requested = 0
 
-        for ai_q in ai_questions:
-            row = self._map_to_row(ai_q, request)
-            if row is None:
-                discarded += 1
-                continue
-            self.db.add(row)
-            valid_rows.append(row)
+        if sections:
+            for chunk in sections:
+                ai_questions: list[AIQuestion] = generate_questions(
+                    content=chunk.content,
+                    count=per_section,
+                    difficulty=request.difficulty,
+                    question_types=request.question_types,
+                    material_id=request.source_material_id,
+                    chunk_id=chunk.id,
+                )
+                requested += per_section
+                for ai_q in ai_questions:
+                    row = self._map_to_row(
+                        ai_q,
+                        request,
+                        chunk_id=chunk.id,
+                        source_slide_numbers=chunk.source_slide_numbers,
+                    )
+                    if row is None:
+                        discarded += 1
+                        continue
+                    self.db.add(row)
+                    valid_rows.append(row)
+        else:
+            # Fallback: no chunks (legacy material or audio transcript without
+            # chunking) — generate from the whole text, no slide attribution.
+            ai_questions = generate_questions(
+                content=(material.extracted_text or "")[:6000],
+                count=per_section,
+                difficulty=request.difficulty,
+                question_types=request.question_types,
+                material_id=request.source_material_id,
+            )
+            requested += per_section
+            for ai_q in ai_questions:
+                row = self._map_to_row(ai_q, request)
+                if row is None:
+                    discarded += 1
+                    continue
+                self.db.add(row)
+                valid_rows.append(row)
 
         # persistance
         self.db.commit()
@@ -56,7 +97,7 @@ class QuestionGenerationService:
             self.db.refresh(row)
 
         stats = {
-            "requested": request.count,
+            "requested": requested,
             "generated": len(valid_rows),
             "discarded": discarded,
         }
@@ -89,7 +130,9 @@ class QuestionGenerationService:
         Returns:
             (questions, total_count)
         """
-        query = select(GeneratedQuestion).where(GeneratedQuestion.course_id == course_id)
+        query = select(GeneratedQuestion).where(
+            GeneratedQuestion.course_id == course_id
+        )
 
         if unit is not None:
             query = query.where(GeneratedQuestion.unit == unit)
@@ -98,12 +141,16 @@ class QuestionGenerationService:
         if question_type is not None:
             query = query.where(GeneratedQuestion.question_type == question_type)
         if source_material_id is not None:
-            query = query.where(GeneratedQuestion.source_material_id == source_material_id)
+            query = query.where(
+                GeneratedQuestion.source_material_id == source_material_id
+            )
 
         total: int = len(self.db.exec(query).all())
 
         paginated = self.db.exec(
-            query.order_by(GeneratedQuestion.created_at.desc()).offset(offset).limit(limit)
+            query.order_by(GeneratedQuestion.created_at.desc())
+            .offset(offset)
+            .limit(limit)
         ).all()
 
         return list(paginated), total
@@ -130,24 +177,32 @@ class QuestionGenerationService:
         self,
         ai_q: AIQuestion,
         request: QuestionGenerationRequest,
+        chunk_id: int | None = None,
+        source_slide_numbers: str | None = None,
     ) -> GeneratedQuestion | None:
         # validate question_type is a recognised enum value
         try:
             q_type = QuestionType(ai_q.question_type)
         except ValueError:
-            logger.warning("Discarding question with unknown type: %s", ai_q.question_type)
+            logger.warning(
+                "Discarding question with unknown type: %s", ai_q.question_type
+            )
             return None
 
         # validate difficulty
         try:
             difficulty = Difficulty(ai_q.difficulty)
         except ValueError:
-            logger.warning("Discarding question with unknown difficulty: %s", ai_q.difficulty)
+            logger.warning(
+                "Discarding question with unknown difficulty: %s", ai_q.difficulty
+            )
             return None
 
         # mcq must have options
         if q_type == QuestionType.MULTIPLE_CHOICE and not ai_q.options:
-            logger.warning("Discarding MC question with no options: %s", ai_q.question_text[:60])
+            logger.warning(
+                "Discarding MC question with no options: %s", ai_q.question_text[:60]
+            )
             return None
 
         # Encode options list to JSON string
@@ -167,4 +222,6 @@ class QuestionGenerationService:
             # unit is not returned by the AI layer currently;
             # set to None extend generate_questions to return if needed
             unit=None,
+            chunk_id=chunk_id,
+            source_slide_numbers=source_slide_numbers,
         )

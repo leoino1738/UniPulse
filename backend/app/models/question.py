@@ -41,7 +41,11 @@ class GeneratedQuestion(SQLModel, table=True):
     explanation: Optional[str] = None
     options: Optional[str] = None  # JSON list (MC only)
     difficulty: Difficulty = Field(default=Difficulty.MEDIUM)
-    unit: Optional[str] = Field(default=None, index=True)   #unit name
+    unit: Optional[str] = Field(default=None, index=True)  # unit name
+    chunk_id: Optional[int] = Field(default=None, foreign_key="chunks.id")
+    source_slide_numbers: Optional[str] = (
+        None  # JSON list of slide/page numbers, e.g. "[1, 2]"
+    )
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 

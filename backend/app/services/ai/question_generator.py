@@ -7,6 +7,7 @@ from services.ai.cache import get_cached_questions, make_cache_key, set_cached_q
 
 logger = logging.getLogger(__name__)
 
+
 class AIQuestion(BaseModel):
     question_text: str
     question_type: Literal["multiple_choice", "short_answer", "essay"]
@@ -26,8 +27,8 @@ def generate_questions(
     difficulty: Literal["easy", "medium", "hard"] = "medium",
     question_types: Optional[List[str]] = None,
     material_id: Optional[int] = None,
+    chunk_id: Optional[int] = None,
 ) -> List[AIQuestion]:
-
     """
     Generate practice questions from extracted course content.
 
@@ -44,7 +45,9 @@ def generate_questions(
         question_types = ["multiple_choice", "short_answer"]
 
     if material_id is not None:
-        cache_key = make_cache_key(material_id, count, difficulty, question_types)
+        cache_key = make_cache_key(
+            material_id, count, difficulty, question_types, chunk_id=chunk_id
+        )
         cached = get_cached_questions(cache_key)
         if cached is not None:
             return [AIQuestion(**q) for q in cached]
@@ -70,12 +73,15 @@ Content:
         max_tokens_key="questions",
     )
 
-    logger.info(f"Generated {len(result.questions)} questions at {difficulty} difficulty")
+    logger.info(
+        f"Generated {len(result.questions)} questions at {difficulty} difficulty"
+    )
 
     if material_id is not None:
         set_cached_questions(cache_key, [q.model_dump() for q in result.questions])
 
     return result.questions
+
 
 def generate_exam_questions(
     content: str,
