@@ -132,6 +132,10 @@ def _extract_text(material: CourseMaterial, db: Session) -> str:
         from services.content_pipeline.docx_parser import extract_docx
 
         return extract_docx(material.file_url)
+    elif material.type == MaterialType.IMAGE:
+        from services.content_pipeline.image_parser import extract_image_text
+
+        return extract_image_text(material.file_url)
     elif material.type == MaterialType.LECTURE_RECORDING:
         from services.content_pipeline.audio_transcriber import transcribe
 

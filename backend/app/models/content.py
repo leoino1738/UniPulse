@@ -10,6 +10,7 @@ class MaterialType(str, Enum):
     SLIDES = "slides"
     PDF = "pdf"
     DOCX = "docx"
+    IMAGE = "image"
     TUTORIAL = "tutorial"
     WORKSHEET = "worksheet"
 

@@ -22,9 +22,14 @@ MAX_FILE_SIZE = 500 * 1024 * 1024  # 500MB
 ALLOWED_TYPES = {
     "application/pdf": MaterialType.PDF,
     "application/vnd.openxmlformats-officedocument.presentationml.presentation": MaterialType.SLIDES,
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": MaterialType.DOCX,
     "audio/mpeg": MaterialType.LECTURE_RECORDING,
     "audio/wav": MaterialType.LECTURE_RECORDING,
     "video/mp4": MaterialType.LECTURE_RECORDING,
+    "image/png": MaterialType.IMAGE,
+    "image/jpeg": MaterialType.IMAGE,
+    "image/jpg": MaterialType.IMAGE,
+    "image/webp": MaterialType.IMAGE,
 }
 
 
@@ -42,7 +47,7 @@ async def upload_material(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"File type '{file.content_type}' not allowed. "
-                   f"Accepted: PDF, PPTX, MP3, MP4, WAV",
+                   f"Accepted: PDF, PPTX, DOCX, images (PNG/JPG/WEBP), MP3, MP4, WAV",
         )
 
     # Validate file size
