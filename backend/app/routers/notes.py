@@ -7,7 +7,7 @@ from models.base import get_session
 from models.user import User
 from schemas.notes_schemas import (
     AllNotesListItem,
-    CourseNotesListItem,
+    CourseNotesUnitGroup,
     NotesGenerateRequest,
     NotesPatchRequest,
     NotesResponse,
@@ -37,7 +37,7 @@ async def get_all_notes(
     return NotesService(db).get_all_for_user(current_user.id)
 
 
-@router.get("/course/{course_id}", response_model=List[CourseNotesListItem])
+@router.get("/course/{course_id}", response_model=List[CourseNotesUnitGroup])
 async def get_course_notes(
     course_id: int,
     current_user: Annotated[User, Depends(get_current_user)],

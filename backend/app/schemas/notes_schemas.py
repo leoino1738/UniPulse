@@ -54,6 +54,8 @@ class CourseNotesListItem(BaseModel):
     material_title: str
     key_concepts: List[str]
     section_count: int
+    unit_id: Optional[int] = None
+    unit_name: Optional[str] = None
 
     @field_validator("key_concepts", mode="before")
     @classmethod
@@ -67,6 +69,14 @@ class CourseNotesListItem(BaseModel):
         return v if v is not None else []
 
 
+class CourseNotesUnitGroup(BaseModel):
+    """Notes for a course grouped by course unit (M3-R6)."""
+
+    unit_id: Optional[int] = None
+    unit_name: str
+    notes: List[CourseNotesListItem]
+
+
 class AllNotesListItem(BaseModel):
     material_id: int
     material_title: str
@@ -77,6 +87,8 @@ class AllNotesListItem(BaseModel):
     section_count: int
     has_user_edits: bool
     updated_at: Optional[datetime] = None
+    unit_id: Optional[int] = None
+    unit_name: Optional[str] = None
 
     @field_validator("key_concepts", mode="before")
     @classmethod

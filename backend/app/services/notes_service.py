@@ -8,11 +8,12 @@ from fastapi import HTTPException
 from sqlmodel import Session, select
 
 from models.content import CourseMaterial, StudyNote
-from models.course import Course
+from models.course import Course, CourseUnit
 from models.enrollment import Enrollment
 from schemas.notes_schemas import (
     AllNotesListItem,
     CourseNotesListItem,
+    CourseNotesUnitGroup,
     NotesResponse,
     NoteSectionResponse,
 )
@@ -76,31 +77,51 @@ class NotesService:
         )
         return self._to_response(material, existing)
 
-    def get_for_course(self, course_id: int) -> list[CourseNotesListItem]:
-        """Return a summary list of all notes generated for a course."""
+    def get_for_course(self, course_id: int) -> list[CourseNotesUnitGroup]:
+        """Return notes for a course grouped by course unit (M3-R6)."""
         materials = self.db.exec(
             select(CourseMaterial).where(CourseMaterial.course_id == course_id)
         ).all()
 
-        items: list[CourseNotesListItem] = []
+        unit_names = {
+            u.id: u.name
+            for u in self.db.exec(
+                select(CourseUnit).where(CourseUnit.course_id == course_id)
+            ).all()
+        }
+
+        grouped: dict[int | None, list[CourseNotesListItem]] = {}
         for mat in materials:
-            summary = self.db.exec(
+            note = self.db.exec(
                 select(StudyNote).where(StudyNote.material_id == mat.id)
             ).first()
-            if summary is None or not self._has_sections(summary.content):
+            if note is None or not self._has_sections(note.content):
                 continue
 
-            sections = self._parse_sections(summary.content)
-            items.append(
+            sections = self._parse_sections(note.content)
+            grouped.setdefault(mat.unit_id, []).append(
                 CourseNotesListItem(
                     material_id=mat.id,
                     material_title=mat.title,
-                    key_concepts=summary.key_concepts or "[]",
+                    key_concepts=note.key_concepts or "[]",
                     section_count=len(sections),
+                    unit_id=mat.unit_id,
+                    unit_name=unit_names.get(mat.unit_id),
                 )
             )
 
-        return items
+        # Named units first (alphabetical), then any ungrouped notes last.
+        def _sort_key(uid: int | None) -> tuple[int, str]:
+            return (1, "") if uid is None else (0, unit_names.get(uid, ""))
+
+        return [
+            CourseNotesUnitGroup(
+                unit_id=uid,
+                unit_name=unit_names.get(uid) or "Ungrouped",
+                notes=grouped[uid],
+            )
+            for uid in sorted(grouped, key=_sort_key)
+        ]
 
     def get_all_for_user(self, user_id: int) -> list[AllNotesListItem]:
         """Return notes across every course the user owns or is enrolled in."""
@@ -118,6 +139,13 @@ class NotesService:
 
         courses = self.db.exec(select(Course).where(Course.id.in_(course_ids))).all()
         courses_by_id = {c.id: c for c in courses}
+
+        unit_names = {
+            u.id: u.name
+            for u in self.db.exec(
+                select(CourseUnit).where(CourseUnit.course_id.in_(course_ids))
+            ).all()
+        }
 
         materials = self.db.exec(
             select(CourseMaterial).where(CourseMaterial.course_id.in_(course_ids))
@@ -147,6 +175,8 @@ class NotesService:
                     section_count=len(sections),
                     has_user_edits=bool(summary.user_content),
                     updated_at=summary.updated_at,
+                    unit_id=mat.unit_id,
+                    unit_name=unit_names.get(mat.unit_id),
                 )
             )
 
