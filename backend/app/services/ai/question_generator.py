@@ -3,7 +3,14 @@ from typing import Literal, List, Optional
 from pydantic import BaseModel
 from services.ai.ai_config import MODELS
 from services.ai.base_ai_service import call_ai, load_prompt
-from services.ai.cache import get_cached_questions, make_cache_key, set_cached_questions
+from services.ai.cache import (
+    cache_get,
+    cache_set,
+    get_cached_questions,
+    make_cache_key,
+    make_content_key,
+    set_cached_questions,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +134,19 @@ Include complete model answers suitable for marking."""
     class QuestionsResponse(BaseModel):
         questions: List[AIQuestion]
 
+    cache_key = make_content_key(
+        "exam_q",
+        content,
+        type=q_type_str,
+        count=count,
+        difficulty=difficulty,
+        section=section_name,
+        marks=marks_per_question,
+    )
+    cached = cache_get(cache_key)
+    if cached is not None:
+        return [AIQuestion(**q) for q in cached]
+
     try:
         result = call_ai(
             system_prompt=system_prompt,
@@ -135,7 +155,9 @@ Include complete model answers suitable for marking."""
             model=model,
             max_tokens_key="questions",
         )
-        return result.questions[:count]
+        questions = result.questions[:count]
+        cache_set(cache_key, [q.model_dump() for q in questions])
+        return questions
     except Exception as e:
         logger.error(f"Exam question generation failed for {q_type_str}: {e}")
         return []

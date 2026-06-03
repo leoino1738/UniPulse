@@ -1,6 +1,7 @@
+import hashlib
 import json
 import logging
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from redis import Redis
 
@@ -9,10 +10,41 @@ from config import settings
 logger = logging.getLogger(__name__)
 
 QUESTIONS_TTL = 86400  # 24 hours
+AI_CACHE_TTL = 86400  # 24 hours for generic AI outputs
 
 
 def _get_redis() -> Redis:
     return Redis.from_url(settings.REDIS_URL, decode_responses=True)
+
+
+# ── Generic AI-output cache (summaries, notes, exam questions, …) ──────────────
+
+
+def make_content_key(prefix: str, content: str, **params: Any) -> str:
+    """Build a cache key from a content hash plus any extra parameters, so any
+    AI output can be cached/reused for identical inputs (X-S4)."""
+    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()[:32]
+    parts = "_".join(f"{k}={params[k]}" for k in sorted(params))
+    return f"{prefix}:{digest}:{parts}" if parts else f"{prefix}:{digest}"
+
+
+def cache_get(key: str) -> Optional[Any]:
+    try:
+        data = _get_redis().get(key)
+        if data:
+            logger.info(f"AI cache hit: {key}")
+            return json.loads(data)
+    except Exception as e:
+        logger.warning(f"Redis read failed (cache miss assumed): {e}")
+    return None
+
+
+def cache_set(key: str, value: Any, ttl: int = AI_CACHE_TTL) -> None:
+    try:
+        _get_redis().setex(key, ttl, json.dumps(value))
+        logger.info(f"AI cache set: {key} (TTL {ttl}s)")
+    except Exception as e:
+        logger.warning(f"Redis write failed (not cached): {e}")
 
 
 def make_cache_key(
