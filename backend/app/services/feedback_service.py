@@ -1,6 +1,6 @@
 import logging
 import io
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException
 from sqlmodel import Session, select
 from models.submission import AssignmentFeedback, AssignmentSubmission, FeedbackCriteriaScore, FeedbackCriterion
 from services.ai.feedback_generator import generate_feedback
@@ -68,6 +68,7 @@ class FeedbackService:
             feedback = AssignmentFeedback(
                 submission_id=submission.id,
                 overall_score=ai_result.overall_score,
+                overall_grade=getattr(ai_result, "overall_grade", None),
                 overall_comments=ai_result.overall_comments,
                 strengths=getattr(ai_result, "strengths", []) or [],
                 improvements=getattr(ai_result, "improvements", []) or [],
@@ -95,6 +96,7 @@ class FeedbackService:
             return {
                 "submission_id": submission.id,
                 "overall_score": feedback.overall_score,
+                "overall_grade": feedback.overall_grade,
                 "overall_comments": feedback.overall_comments,
                 "strengths": feedback.strengths or [],
                 "improvements": feedback.improvements or [],
@@ -123,6 +125,7 @@ class FeedbackService:
         return {
             "submission_id": submission_id,
             "overall_score": feedback.overall_score,
+            "overall_grade": feedback.overall_grade,
             "overall_comments": feedback.overall_comments,
             "strengths": feedback.strengths or [],
             "improvements": feedback.improvements or [],
@@ -147,6 +150,7 @@ class FeedbackService:
                 course_id=s.course_id,
                 title=s.title,
                 overall_score=feedback.overall_score if feedback else None,
+                overall_grade=feedback.overall_grade if feedback else None,
                 overall_comments=feedback.overall_comments if feedback else None,
                 created_at=s.created_at,
             ))

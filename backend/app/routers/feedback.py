@@ -6,7 +6,7 @@ from models.user import User
 from models.submission import AssignmentSubmission, AssignmentFeedback, FeedbackCriteriaScore
 from services.auth_service import get_current_user
 from services.feedback_service import FeedbackService
-from schemas.feedback_schemas import FeedbackResponse, FeedbackHistoryResponse, FeedbackHistoryItem
+from schemas.feedback_schemas import FeedbackResponse, FeedbackHistoryResponse
 
 router = APIRouter()
 
@@ -48,6 +48,7 @@ async def list_all_submissions(
             'title': sub.title,
             'text_content': sub.text_content,
             'overall_score': feedback.overall_score if feedback else None,
+            'overall_grade': feedback.overall_grade if feedback else None,
             'overall_comments': feedback.overall_comments if feedback else None,
             'strengths': feedback.strengths or [] if feedback else [],
             'improvements': feedback.improvements or [] if feedback else [],

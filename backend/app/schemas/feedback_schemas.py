@@ -45,14 +45,15 @@ class AICriterionFeedback(BaseModel):
     @field_validator("score")
     @classmethod
     def validate_score(cls, v: float) -> float:
-        if not (0 <= v <= 100):
-            raise ValueError(f"Score {v} must be between 0 and 100")
+        if not (1 <= v <= 10):
+            raise ValueError(f"Score {v} must be between 1 and 10")
         return v
 
 
 class AIFeedbackOutput(BaseModel):
     """Validates raw LLM output before saving to DB."""
     overall_score: float
+    overall_grade: Optional[str] = None
     overall_comments: str
     criteria: list[AICriterionFeedback]
     strengths: list[str]
@@ -63,8 +64,8 @@ class AIFeedbackOutput(BaseModel):
     @field_validator("overall_score")
     @classmethod
     def validate_overall_score(cls, v: float) -> float:
-        if not (0 <= v <= 100):
-            raise ValueError(f"overall_score {v} must be between 0 and 100")
+        if not (1 <= v <= 10):
+            raise ValueError(f"overall_score {v} must be between 1 and 10")
         return v
 
     @field_validator("criteria")
@@ -107,6 +108,7 @@ class FeedbackResponse(BaseModel):
     title: Optional[str] = None
     text_content: Optional[str] = None
     overall_score: float
+    overall_grade: Optional[str] = None
     overall_comments: str
     strengths: list[str]
     improvements: list[str]
@@ -120,6 +122,7 @@ class FeedbackHistoryItem(BaseModel):
     course_id: int
     title: str
     overall_score: Optional[float] = None
+    overall_grade: Optional[str] = None
     overall_comments: Optional[str] = None
     created_at: Optional[datetime] = None
 

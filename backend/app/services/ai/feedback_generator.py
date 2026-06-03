@@ -7,19 +7,36 @@ from services.document_structure import format_document_structure_for_prompt
 
 logger = logging.getLogger(__name__)
 
+
+def score_to_grade(score: float) -> str:
+    """Map a 1-10 overall score to a letter grade (M4-R2)."""
+    if score >= 8.5:
+        return "A"
+    if score >= 7:
+        return "B"
+    if score >= 5.5:
+        return "C"
+    if score >= 4:
+        return "D"
+    return "F"
+
+
 class CriterionFeedback(BaseModel):
     criterion: str
     score: float
     comments: str
     suggestions: Optional[str] = None
 
+
 class InlineHighlight(BaseModel):
     passage_text: str
     feedback: str
     suggested_rewrite: Optional[str] = None
 
+
 class FeedbackResponse(BaseModel):
     overall_score: float
+    overall_grade: str = ""
     overall_comments: str
     criteria: List[CriterionFeedback]
     strengths: List[str]
@@ -30,8 +47,8 @@ class FeedbackResponse(BaseModel):
     @field_validator("overall_score")
     @classmethod
     def validate_overall_score(cls, v: float) -> float:
-        if not (0 <= v <= 100):
-            raise ValueError(f"overall_score {v} out of range 0-100")
+        if not (1 <= v <= 10):
+            raise ValueError(f"overall_score {v} out of range 1-10")
         return v
 
     @field_validator("highlights")
@@ -55,9 +72,12 @@ class FeedbackResponse(BaseModel):
         if missing:
             raise ValueError(f"Missing required criteria: {missing}")
         for c in v:
-            if not (0 <= c.score <= 100):
-                raise ValueError(f"Criterion {c.criterion} score {c.score} out of range 0-100")
+            if not (1 <= c.score <= 10):
+                raise ValueError(
+                    f"Criterion {c.criterion} score {c.score} out of range 1-10"
+                )
         return v
+
 
 def generate_feedback(
     text_content: str,
@@ -92,9 +112,9 @@ Submission content:
 {text_content[:8000]}
 
 Requirements:
-- Score each criterion from 0 to 100 as a percentage (e.g. 65, 78, 83).
-- Provide one overall score from 0 to 100 as a percentage.
-- Be precise and differentiated — avoid rounding to whole numbers.
+- Score each criterion from 1 to 10 (e.g. 6.5, 7.8, 8.3).
+- Provide one overall score from 1 to 10.
+- Be precise and differentiated — use one decimal place, avoid rounding to whole numbers.
 - Be specific and actionable in your feedback.
 - Use the document structure to assess organisation, paragraph flow, and conclusion strength.
 - Return exactly one JSON object matching the required schema.
@@ -111,5 +131,9 @@ Requirements:
         model=MODELS["standard"],
         max_tokens_key="feedback",
     )
-    logger.info(f"Generated feedback for '{title}' — overall score: {result.overall_score}")
+    result.overall_grade = score_to_grade(result.overall_score)
+    logger.info(
+        f"Generated feedback for '{title}' — overall {result.overall_score}/10 "
+        f"(grade {result.overall_grade})"
+    )
     return result
