@@ -13,6 +13,7 @@ class CriterionEnum(str, Enum):
 
 # ── Request schemas ───────────────────────────────────────────────────────────
 
+
 class FeedbackSubmitRequest(BaseModel):
     course_id: int
     title: str
@@ -22,6 +23,7 @@ class FeedbackSubmitRequest(BaseModel):
 
 
 # ── Internal AI output schema ─────────────────────────────────────────────────
+
 
 class AIHighlight(BaseModel):
     passage_text: str
@@ -52,6 +54,7 @@ class AICriterionFeedback(BaseModel):
 
 class AIFeedbackOutput(BaseModel):
     """Validates raw LLM output before saving to DB."""
+
     overall_score: float
     overall_grade: Optional[str] = None
     overall_comments: str
@@ -70,9 +73,15 @@ class AIFeedbackOutput(BaseModel):
 
     @field_validator("criteria")
     @classmethod
-    def validate_criteria(cls, v: list[AICriterionFeedback]) -> list[AICriterionFeedback]:
-        required = {CriterionEnum.ARGUMENT, CriterionEnum.STRUCTURE,
-                    CriterionEnum.EVIDENCE, CriterionEnum.CLARITY}
+    def validate_criteria(
+        cls, v: list[AICriterionFeedback]
+    ) -> list[AICriterionFeedback]:
+        required = {
+            CriterionEnum.ARGUMENT,
+            CriterionEnum.STRUCTURE,
+            CriterionEnum.EVIDENCE,
+            CriterionEnum.CLARITY,
+        }
         present = {c.criterion for c in v}
         missing = required - present
         if missing:
@@ -88,6 +97,7 @@ class AIFeedbackOutput(BaseModel):
 
 
 # ── Response schemas ──────────────────────────────────────────────────────────
+
 
 class CriterionResponse(BaseModel):
     criterion: str
@@ -133,3 +143,19 @@ class FeedbackHistoryItem(BaseModel):
 class FeedbackHistoryResponse(BaseModel):
     submissions: list[FeedbackHistoryItem]
     count: int
+
+
+class FeedbackAllItem(BaseModel):
+    submission_id: int
+    course_id: int
+    title: str
+    text_content: Optional[str] = None
+    overall_score: Optional[float] = None
+    overall_grade: Optional[str] = None
+    overall_comments: Optional[str] = None
+    strengths: list[str] = []
+    improvements: list[str] = []
+    next_steps: list[str] = []
+    highlights: list[dict] = []
+    created_at: Optional[str] = None
+    criteria: list[CriterionResponse] = []

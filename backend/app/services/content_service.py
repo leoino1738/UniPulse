@@ -154,3 +154,43 @@ class ContentService:
         self.db.commit()
         self.db.refresh(summary)
         return summary
+
+    def get_topics(self, material_id: int) -> list:
+        """Return a material's extracted topics ordered by start time."""
+        from models.content import Topic
+
+        return self.db.exec(
+            select(Topic)
+            .where(Topic.material_id == material_id)
+            .order_by(Topic.start_time)
+        ).all()
+
+    def get_transcript(self, material_id: int) -> dict:
+        """Return a material's transcript with ordered segments."""
+        from models.content import Transcript, TranscriptSegment
+
+        transcript = self.db.exec(
+            select(Transcript).where(Transcript.material_id == material_id)
+        ).first()
+        if not transcript:
+            raise HTTPException(status_code=404, detail="Transcript not found")
+
+        segments = self.db.exec(
+            select(TranscriptSegment)
+            .where(TranscriptSegment.transcript_id == transcript.id)
+            .order_by(TranscriptSegment.index)
+        ).all()
+        return {
+            "transcript_id": transcript.id,
+            "content": transcript.content,
+            "language": transcript.language,
+            "segments": [
+                {
+                    "index": s.index,
+                    "start_time": s.start_time,
+                    "end_time": s.end_time,
+                    "text": s.text,
+                }
+                for s in segments
+            ],
+        }

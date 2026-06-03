@@ -1,6 +1,6 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends
-from sqlmodel import Session, select
+from sqlmodel import Session
 from models.base import get_session
 from models.user import User
 from schemas.question_schemas import (
@@ -13,7 +13,6 @@ from schemas.question_schemas import (
 )
 from services.auth_service import get_current_user
 from services.question_service import QuestionService
-from models.content import CourseMaterial
 
 router = APIRouter()
 
@@ -24,9 +23,9 @@ async def generate_questions(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_session)],
 ):
-    questions, stats = QuestionService(db).generate(request, user_id=current_user.id)
-    material = db.get(CourseMaterial, request.source_material_id)
-    material_title = material.title if material else "Unknown"
+    service = QuestionService(db)
+    questions, stats = service.generate(request, user_id=current_user.id)
+    material_title = service.material_title(request.source_material_id)
     return QuestionGenerationResponse(
         questions=[
             GeneratedQuestionResponse.from_orm_with_material(q, material_title)
@@ -66,17 +65,11 @@ async def list_questions(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_session)],
 ):
-    questions, total = QuestionService(db).list_by_course(course_id)
-
-    # Map material ids → titles so each question shows its real source title
-    # (previously the material id was passed where the title was expected).
-    material_ids = {q.source_material_id for q in questions}
-    titles: dict[int, str] = {}
-    if material_ids:
-        rows = db.exec(
-            select(CourseMaterial).where(CourseMaterial.id.in_(material_ids))
-        ).all()
-        titles = {m.id: m.title for m in rows}
+    service = QuestionService(db)
+    questions, total = service.list_by_course(course_id)
+    # Resolve titles so each question shows its real source title (previously the
+    # material id was passed where the title was expected).
+    titles = service.material_titles(q.source_material_id for q in questions)
 
     return QuestionGenerationResponse(
         questions=[
