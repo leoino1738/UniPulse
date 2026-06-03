@@ -230,6 +230,11 @@ function QuizSession({
             <span className="text-[11px] font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-[#023e8a]/10 text-[#023e8a]">
               {q.source_material_title}
             </span>
+            {q.source_slide_numbers && q.source_slide_numbers.length > 0 && (
+              <span className="text-xs text-gray-400 font-semibold">
+                {q.source_slide_numbers.length === 1 ? 'Slide' : 'Slides'} {q.source_slide_numbers.join(', ')}
+              </span>
+            )}
             <span className="text-xs font-semibold text-gray-500">Question {idx + 1} of {questions.length}</span>
           </div>
           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${DIFFICULTY_STYLES[q.difficulty as keyof typeof DIFFICULTY_STYLES]?.bg ?? 'bg-gray-100'} ${DIFFICULTY_STYLES[q.difficulty as keyof typeof DIFFICULTY_STYLES]?.text ?? 'text-gray-600'}`}>

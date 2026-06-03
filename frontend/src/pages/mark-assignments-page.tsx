@@ -69,8 +69,10 @@ function FeedbackSection({ title, items, tone }: { title: string; items: string[
 
 // ─── Real Feedback Panel ──────────────────────────────────────────────────────
 function RealFeedbackPanel({ submission, title }: { submission: SubmissionWithFeedback; title: string }) {
-  const scoreOutOf100 = submission.overall_score ? Math.round(submission.overall_score) : 0;
-  const band = getBandFromScore(scoreOutOf100);
+  const score10 = submission.overall_score ?? 0;
+  const pct = score10 * 10;
+  const band = getBandFromScore(pct);
+  const gradeLabel = submission.overall_grade ?? band.label;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const hasDetailedFeedback = (submission.strengths?.length ?? 0) > 0;
 
@@ -100,12 +102,12 @@ function RealFeedbackPanel({ submission, title }: { submission: SubmissionWithFe
           <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full opacity-10" style={{ background: 'radial-gradient(circle, #A5E6F3, transparent 70%)' }} />
           <div className="relative flex items-start gap-4">
             <div className="flex flex-col items-center justify-center w-20 h-20 rounded-2xl flex-shrink-0 bg-white/15">
-              <span className="text-3xl font-extrabold leading-none">{scoreOutOf100}</span>
-              <span className="text-[9px] font-bold tracking-wider mt-1 opacity-80">/ 100</span>
+              <span className="text-3xl font-extrabold leading-none">{score10.toFixed(1)}</span>
+              <span className="text-[9px] font-bold tracking-wider mt-1 opacity-80">/ 10</span>
             </div>
             <div className="flex-1">
               <p className="text-[10px] font-semibold tracking-widest opacity-70 uppercase">AI mark</p>
-              <p className="text-xl font-extrabold mt-0.5">{band.label}</p>
+              <p className="text-xl font-extrabold mt-0.5">{gradeLabel}</p>
               <p className="text-xs opacity-85 mt-1 leading-snug">{band.desc}</p>
             </div>
           </div>
@@ -120,15 +122,15 @@ function RealFeedbackPanel({ submission, title }: { submission: SubmissionWithFe
           <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase mb-3">Rubric breakdown</p>
           <div className="space-y-3">
             {submission.criteria.map(c => {
-              const colour = criterionColor(c.score);
+              const colour = criterionColor(c.score * 10);
               return (
                 <div key={c.criterion}>
                   <div className="flex items-baseline justify-between mb-1">
                     <p className="text-sm font-semibold text-gray-900">{CRITERION_LABELS[c.criterion] ?? c.criterion}</p>
-                    <p className="text-xs text-gray-500"><span className="font-bold" style={{ color: colour }}>{c.score}</span><span className="text-gray-300"> / 100</span></p>
+                    <p className="text-xs text-gray-500"><span className="font-bold" style={{ color: colour }}>{c.score.toFixed(1)}</span><span className="text-gray-300"> / 10</span></p>
                   </div>
                   <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${c.score}%`, background: colour }} />
+                    <div className="h-full rounded-full" style={{ width: `${c.score * 10}%`, background: colour }} />
                   </div>
                   <p className="text-[11px] text-gray-500 mt-1">{c.comments}</p>
                 </div>
@@ -432,6 +434,7 @@ type Card = {
   cls: string;
   title: string;
   score?: number;
+  grade?: string | null;
   topComment: string;
   color: string;
   createdAt?: string;
@@ -439,7 +442,8 @@ type Card = {
 };
 
 function AssignmentCard({ card, active, onSelect }: { card: Card; active: boolean; onSelect: () => void }) {
-  const band = card.score != null ? getBandFromScore(card.score) : null;
+  const band = card.score != null ? getBandFromScore(card.score * 10) : null;
+  const gradeLabel = card.grade ?? band?.label;
   return (
     <button onClick={onSelect}
       className={`w-full text-left bg-white rounded-2xl border p-5 transition-all hover:shadow-sm ${active ? 'border-[#023e8a] ring-2 ring-[#023e8a]/20' : 'border-gray-100'}`}>
@@ -462,11 +466,11 @@ function AssignmentCard({ card, active, onSelect }: { card: Card; active: boolea
       {band && card.score != null && (
         <div className="flex items-center gap-3">
           <div className="flex flex-col items-center justify-center w-16 h-16 rounded-xl flex-shrink-0" style={{ background: band.bg }}>
-            <span className="text-2xl font-extrabold leading-none" style={{ color: band.color }}>{card.score}</span>
-            <span className="text-[9px] font-bold tracking-wider mt-0.5 uppercase" style={{ color: band.color }}>{band.abbr}</span>
+            <span className="text-2xl font-extrabold leading-none" style={{ color: band.color }}>{card.score.toFixed(1)}</span>
+            <span className="text-[9px] font-bold tracking-wider mt-0.5 uppercase" style={{ color: band.color }}>{gradeLabel ?? band.abbr}</span>
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider mb-0.5" style={{ color: band.color }}>{band.label}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider mb-0.5" style={{ color: band.color }}>{gradeLabel ?? band.label}</p>
             <p className="text-xs text-gray-600 line-clamp-2 leading-snug">{card.topComment}</p>
           </div>
         </div>
@@ -496,7 +500,8 @@ export default function MarkAssignmentsPage() {
         kind: 'real' as const,
         cls: course?.code ?? 'Unknown',
         title: s.title,
-        score: Math.round(s.overall_score!),
+        score: s.overall_score!,
+        grade: s.overall_grade,
         topComment: s.overall_comments ?? '',
         color: CLASS_COLORS[i % CLASS_COLORS.length],
         createdAt: s.created_at,
@@ -508,7 +513,7 @@ export default function MarkAssignmentsPage() {
   const realScores = submissions
     .filter(s => s.overall_score != null)
     .sort((a, b) => a.submission_id - b.submission_id)
-    .map(s => Math.round(s.overall_score!));
+    .map(s => Math.round(s.overall_score! * 10));
 
   async function handleSubmitted() {
     const fresh = await listAllSubmissions();

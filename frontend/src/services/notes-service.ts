@@ -22,6 +22,8 @@ export interface AllNotesListItem {
   course_id: number;
   course_code: string;
   course_name: string;
+  unit_id: number | null;
+  unit_name: string | null;
   key_concepts: string[];
   section_count: number;
   has_user_edits: boolean;

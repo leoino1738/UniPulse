@@ -22,6 +22,7 @@ interface Note {
   course_id: number | null;
   title: string;
   classCode: string;
+  unitName?: string | null;
   classColor: string;
   classBg: string;
   preview: string;
@@ -92,6 +93,7 @@ function listItemToNote(item: AllNotesListItem): Note {
     course_id: item.course_id,
     title: item.material_title,
     classCode: item.course_code,
+    unitName: item.unit_name,
     classColor: color,
     classBg: bg,
     preview: item.key_concepts.slice(0, 4).join(' · '),
@@ -165,6 +167,11 @@ function NoteRow({ note, active, onSelect }: { note: Note; active: boolean; onSe
         {note.classCode && (
           <span className="text-[10px] font-bold tracking-wider px-1.5 py-0.5 rounded-full" style={{ background: note.classBg, color: note.classColor }}>
             {note.classCode}
+          </span>
+        )}
+        {note.unitName && (
+          <span className="text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500 truncate max-w-[120px]">
+            {note.unitName}
           </span>
         )}
         {note.hasUserEdits && (
@@ -873,6 +880,11 @@ export default function NotesPage() {
                         style={{ background: note.classBg, color: note.classColor }}
                       >
                         {note.classCode}
+                      </span>
+                    )}
+                    {note.unitName && (
+                      <span className="h-7 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center bg-gray-100 text-gray-500">
+                        {note.unitName}
                       </span>
                     )}
                     <span className="inline-flex items-center gap-1.5 text-[11.5px] text-gray-500 font-medium">
