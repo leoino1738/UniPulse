@@ -25,6 +25,7 @@ class AssignmentFeedback(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     submission_id: int = Field(foreign_key="assignment_submissions.id", unique=True)
     overall_score: float
+    overall_grade: Optional[str] = None
     overall_comments: str
     strengths: Optional[List[str]] = Field(default=None, sa_column=Column(JSON))
     improvements: Optional[List[str]] = Field(default=None, sa_column=Column(JSON))

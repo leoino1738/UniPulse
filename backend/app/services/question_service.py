@@ -54,6 +54,7 @@ class QuestionService:
             )
         else:
             from services.ai.answer_scorer import score_answer
+
             try:
                 result = score_answer(
                     question.question_text,
@@ -63,7 +64,9 @@ class QuestionService:
                 score = result.score
                 feedback = result.feedback
             except Exception as e:
-                logger.warning("AI scoring failed for question %d: %s", request.question_id, e)
+                logger.warning(
+                    "AI scoring failed for question %d: %s", request.question_id, e
+                )
 
         attempt = UserAttempt(
             question_id=request.question_id,
@@ -83,6 +86,21 @@ class QuestionService:
             "correct_answer": question.correct_answer,
             "explanation": question.explanation,
         }
+
+    def material_title(self, material_id: int) -> str:
+        """Resolve a single material's title (keeps the router out of the DB)."""
+        material = self.db.get(CourseMaterial, material_id)
+        return material.title if material else "Unknown"
+
+    def material_titles(self, material_ids) -> dict[int, str]:
+        """Resolve titles for a set of material ids."""
+        ids = {mid for mid in material_ids if mid is not None}
+        if not ids:
+            return {}
+        rows = self.db.exec(
+            select(CourseMaterial).where(CourseMaterial.id.in_(ids))
+        ).all()
+        return {m.id: m.title for m in rows}
 
     def list_by_course(
         self,

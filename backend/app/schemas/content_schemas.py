@@ -52,3 +52,25 @@ class SummaryResponse(BaseModel):
             except (json.JSONDecodeError, ValueError):
                 return None
         return None
+
+
+class TopicResponse(BaseModel):
+    id: int
+    title: str
+    start_time: float
+    end_time: float
+    summary: str | None = None
+
+
+class TranscriptSegmentResponse(BaseModel):
+    index: int
+    start_time: float
+    end_time: float
+    text: str
+
+
+class TranscriptResponse(BaseModel):
+    transcript_id: int
+    content: str
+    language: str
+    segments: list[TranscriptSegmentResponse]

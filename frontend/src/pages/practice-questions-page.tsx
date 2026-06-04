@@ -213,6 +213,11 @@ function ActiveSession({
             <span className="text-[10.5px] font-bold tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'rgba(2,62,138,0.10)', color: '#023e8a' }}>
               {q.source_material_title}
             </span>
+            {q.source_slide_numbers && q.source_slide_numbers.length > 0 && (
+              <span className="text-xs text-gray-400 font-medium">
+                {q.source_slide_numbers.length === 1 ? 'Slide' : 'Slides'} {q.source_slide_numbers.join(', ')}
+              </span>
+            )}
             <span className="text-[12px] text-gray-500 font-medium">Question {idx + 1} of {questions.length}</span>
           </div>
           <span className={`inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full ${isMC ? 'bg-purple-100 text-purple-700' : isEssay ? 'bg-violet-100 text-violet-700' : 'bg-sky-100 text-sky-700'}`}>

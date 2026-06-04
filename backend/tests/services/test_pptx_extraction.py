@@ -5,7 +5,7 @@ from pptx.util import Inches, Pt
 from pptx.chart.data import ChartData
 from pptx.enum.chart import XL_CHART_TYPE
 
-from app.services.pptx_extraction import extract_pptx_content
+from services.pptx_extraction import extract_pptx_content
 
 def make_pptx(path: str, slides_spec: list[dict]) -> str:
     prs = Presentation()

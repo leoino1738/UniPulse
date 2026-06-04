@@ -2,9 +2,10 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# System deps for psycopg2-binary (bundled libpq) and bcrypt
+# System deps for psycopg2-binary (bundled libpq), bcrypt, and ffmpeg
+# (ffmpeg is required by pydub for splitting large lecture audio at runtime)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq-dev gcc \
+    libpq-dev gcc ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .

@@ -96,6 +96,7 @@ export interface GeneratedQuestion {
   explanation: string | null;
   source_material_title: string;
   unit: string | null;
+  source_slide_numbers: number[] | null;
 }
 
 export interface GenerateQuestionsRequest {
@@ -153,6 +154,7 @@ export interface FeedbackCriterion {
 export interface FeedbackResponse {
   submission_id: number;
   overall_score: number;
+  overall_grade: string | null;
   overall_comments: string;
   criteria: FeedbackCriterion[];
 }
@@ -170,6 +172,7 @@ export interface SubmissionWithFeedback {
   title: string;
   text_content: string | undefined;
   overall_score: number | null;
+  overall_grade: string | null;
   overall_comments: string | null;
   criteria: FeedbackCriterion[];
   strengths?: string[];

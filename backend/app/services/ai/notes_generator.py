@@ -3,6 +3,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 from services.ai.ai_config import MODELS
 from services.ai.base_ai_service import call_ai, load_prompt
+from services.ai.cache import cache_get, cache_set, make_content_key
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,11 @@ def generate_notes(
     Returns:
         StudyNotesResponse with sections (heading, summary, key_terms) and key_concepts
     """
+    cache_key = make_content_key("notes", content)
+    cached = cache_get(cache_key)
+    if cached is not None:
+        return StudyNotesResponse(**cached)
+
     user_prompt = f"""Generate structured study notes from the university course content below.
 
 Content:
@@ -45,6 +51,7 @@ Content:
         max_tokens_key="notes",
     )
 
+    cache_set(cache_key, result.model_dump())
     logger.info(
         "Generated %d note sections with %d key concepts",
         len(result.sections),

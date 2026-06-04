@@ -15,16 +15,20 @@ from alembic import context
 # Every SQLModel table= True class must be imported here.
 # If a model is missing, Alembic won't know the table exists and won't generate
 # the correct CREATE TABLE statements.
-from models.user import User
-from models.course import Course, CourseUnit
-from models.content import CourseMaterial, Transcript, Summary
-from models.enrollment import Enrollment
-from models.question import GeneratedQuestion, UserAttempt
-from models.submission import AssignmentSubmission, AssignmentFeedback, FeedbackCriteriaScore
-from models.tutor import TutorChatMessage, TutorChatSession
-from models.password_reset_token import PasswordResetToken
-from models.email_verification_token import EmailVerificationToken
-from models.exam import ExamConfig, ExamSection, GeneratedExamPaper
+from models.user import User  # noqa: F401
+from models.course import Course, CourseUnit  # noqa: F401
+from models.content import CourseMaterial, Transcript, Summary, StudyNote  # noqa: F401
+from models.enrollment import Enrollment  # noqa: F401
+from models.question import GeneratedQuestion, UserAttempt  # noqa: F401
+from models.submission import (  # noqa: F401
+    AssignmentSubmission,  # noqa: F401
+    AssignmentFeedback,  # noqa: F401
+    FeedbackCriteriaScore,  # noqa: F401
+)
+from models.tutor import TutorChatMessage, TutorChatSession  # noqa: F401
+from models.password_reset_token import PasswordResetToken  # noqa: F401
+from models.email_verification_token import EmailVerificationToken  # noqa: F401
+from models.exam import ExamConfig, ExamSection, GeneratedExamPaper  # noqa: F401
 
 # ── App settings (reads DATABASE_URL from .env) ───────────────────────────────
 from config import settings
