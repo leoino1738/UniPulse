@@ -274,7 +274,7 @@ export default function DashboardPage() {
               { icon: <IconChat />,   label: 'Ask AI tutor',      desc: '24/7 context-aware',  color: '#006AA3', to: '/ai-tutor'  },
               { icon: <IconQuiz />,   label: 'Start quiz',        desc: 'Spaced repetition',   color: '#7C3AED', to: '/quizzes'   },
               { icon: <IconDoc />,    label: 'Mark assignment',   desc: 'Instant AI feedback', color: '#D97706', to: '/mark-assignments' },
-              { icon: <IconCards />,  label: 'Create flashcards', desc: 'From your notes',     color: '#059669', to: '/notes'     },
+              { icon: <IconCards />,  label: 'Create flashcards', desc: 'From your notes',     color: '#059669', to: '/flashcards'     },
             ].map(a => (
               <Link key={a.label} to={a.to} className="card-hover flex items-center gap-3 p-3 rounded-xl bg-white border border-gray-100 shadow-sm text-left w-full">
                 <div className="w-10 h-10 rounded-lg flex items-center justify-center text-white flex-shrink-0" style={{ background: a.color }}>{a.icon}</div>

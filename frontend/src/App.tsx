@@ -16,6 +16,7 @@ import AuthCallbackPage from './pages/auth-callback-page';
 import MathTestPage from './pages/math-test-page';
 import LibraryPage from './pages/library-page';
 import MarkAssignmentsPage from './pages/mark-assignments-page';
+import FlashcardsPage from "./pages/flashcards-page";
 import NotesPage from './pages/notes-page';
 import QuizzesPage from './pages/quizzes-page';
 import PracticeQuestionsPage from './pages/practice-questions-page';
@@ -84,6 +85,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <ClassesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/flashcards"
+            element={
+              <ProtectedRoute>
+                <FlashcardsPage />
               </ProtectedRoute>
             }
           />
