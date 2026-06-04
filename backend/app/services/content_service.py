@@ -71,6 +71,22 @@ class ContentService:
             "error_message": material.error_message,
         }
 
+    def get_processing_status(self, material_id: int) -> dict:
+        """Queue-style processing status used by the /queue status endpoint."""
+        material = self.db.get(CourseMaterial, material_id)
+        if not material:
+            raise HTTPException(status_code=404, detail="Material not found")
+        return {
+            "material_id": material.id,
+            "status": material.processing_status,
+            "stage": material.error_message
+            if material.processing_status == "processing"
+            else None,
+            "error": material.error_message
+            if material.processing_status == "failed"
+            else None,
+        }
+
     def get_course_materials(self, course_id: int) -> list[dict]:
         statement = select(CourseMaterial).where(CourseMaterial.course_id == course_id)
         materials = self.db.exec(statement).all()

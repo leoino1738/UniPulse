@@ -198,10 +198,9 @@ async def upload_avatar(
     file: UploadFile = File(...),
 ):
     # Re-fetch user in this session so we can commit changes
-    user = db.get(User, current_user.id)
     service = AuthService(db)
+    user = service.get_user(current_user.id)
     await service.upload_avatar(user, file)
-    db.refresh(user)
     return _user_response(user)
 
 
@@ -211,8 +210,9 @@ async def change_password(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_session)],
 ):
-    user = db.get(User, current_user.id)
-    AuthService(db).change_password(user, request)
+    service = AuthService(db)
+    user = service.get_user(current_user.id)
+    service.change_password(user, request)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
@@ -221,8 +221,9 @@ async def delete_account(
     db: Annotated[Session, Depends(get_session)],
     response: Response,
 ):
-    user = db.get(User, current_user.id)
-    AuthService(db).delete_account(user)
+    service = AuthService(db)
+    user = service.get_user(current_user.id)
+    service.delete_account(user)
     _clear_auth_cookies(response)
 
 
@@ -261,8 +262,9 @@ async def resend_verification(
 ):
     if current_user.is_verified:
         raise HTTPException(status_code=400, detail="Email is already verified")
-    user = db.get(User, current_user.id)
+    service = AuthService(db)
+    user = service.get_user(current_user.id)
     try:
-        await AuthService(db).send_verification_email(user)
+        await service.send_verification_email(user)
     except Exception:
         raise HTTPException(status_code=500, detail="Failed to send verification email")

@@ -2,8 +2,8 @@ from fastapi import APIRouter, HTTPException, Depends
 from typing import Annotated
 from sqlmodel import Session
 from models.base import get_session
-from models.content import CourseMaterial
 from services.auth_service import get_current_user
+from services.content_service import ContentService
 from models.user import User
 
 router = APIRouter()
@@ -42,12 +42,4 @@ async def get_material_status(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_session)],
 ):
-    material = db.get(CourseMaterial, material_id)
-    if not material:
-        raise HTTPException(status_code=404, detail="Material not found")
-    return {
-        "material_id": material.id,
-        "status": material.processing_status,
-        "stage": material.error_message if material.processing_status == "processing" else None,
-        "error": material.error_message if material.processing_status == "failed" else None,
-    }
+    return ContentService(db).get_processing_status(material_id)
