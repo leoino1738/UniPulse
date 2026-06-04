@@ -126,6 +126,7 @@ class ExamService:
         """Pick questions for a section weighted by topic."""
         q_type = _SECTION_TO_Q_TYPE.get(section.question_type)
         source_topic_ids = json.loads(section.source_topic_ids)
+        target_count = max(section.question_count, 0)
 
         stmt = select(GeneratedQuestion).where(
             GeneratedQuestion.course_id == course_id,
@@ -138,18 +139,19 @@ class ExamService:
 
         # Essay sections: always generate fresh prompts
         if section.question_type == ExamSectionQuestionType.ESSAY:
-            return self._generate_essay_prompts(
+            essay_questions = self._generate_essay_prompts(
                 course_id=course_id,
-                count=section.question_count,
+                count=target_count,
                 marks_per_question=section.marks,
             )
+            return essay_questions[:target_count]
 
         if not all_questions:
             logger.warning(f"No questions found for section {section.name}, attempting gap fill")
             return self._generate_gap_questions(
                 course_id=course_id,
                 question_type=section.question_type,
-                count=section.question_count,
+                count=target_count,
                 used_ids=used_ids,
             )
 
@@ -176,7 +178,7 @@ class ExamService:
             total_w = len(all_questions)
         weights = [w / total_w for w in weights]
 
-        count = min(section.question_count, len(all_questions))
+        count = min(target_count, len(all_questions))
         selected = random.choices(all_questions, weights=weights, k=count * 3)
         seen: set[int] = set()
         unique: list[GeneratedQuestion] = []
@@ -187,19 +189,56 @@ class ExamService:
             if len(unique) >= count:
                 break
 
-        return [
-            {
-                "id": q.id,
-                "question_text": q.question_text,
-                "question_type": q.question_type.value if hasattr(q.question_type, 'value') else q.question_type,
-                "difficulty": q.difficulty.value if hasattr(q.difficulty, 'value') else q.difficulty,
-                "options": json.loads(q.options) if q.options else None,
-                "correct_answer": q.correct_answer,
-                "explanation": q.explanation,
-                "marks": section.marks,
-            }
-            for q in unique
-        ]
+        if len(unique) < target_count:
+            missing = target_count - len(unique)
+            logger.info(
+                "Section %s underfilled (%d/%d), gap filling %d more questions",
+                section.name,
+                len(unique),
+                target_count,
+                missing,
+            )
+            filler = self._generate_gap_questions(
+                course_id=course_id,
+                question_type=section.question_type,
+                count=missing,
+                used_ids=used_ids.union(seen),
+            )
+            for q in filler:
+                q_id = q.get("id")
+                if q_id is not None and q_id in seen:
+                    continue
+                if q_id is not None:
+                    seen.add(q_id)
+                unique.append(q)
+                if len(unique) >= target_count:
+                    break
+
+        payload: list[dict] = []
+        for q in unique:
+            if isinstance(q, dict):
+                payload.append({
+                    "id": q.get("id"),
+                    "question_text": q.get("question_text", ""),
+                    "question_type": q.get("question_type", "short_answer"),
+                    "difficulty": q.get("difficulty", "medium"),
+                    "options": q.get("options"),
+                    "correct_answer": q.get("correct_answer", ""),
+                    "explanation": q.get("explanation"),
+                    "marks": q.get("marks", section.marks),
+                })
+            else:
+                payload.append({
+                    "id": q.id,
+                    "question_text": q.question_text,
+                    "question_type": q.question_type.value if hasattr(q.question_type, 'value') else q.question_type,
+                    "difficulty": q.difficulty.value if hasattr(q.difficulty, 'value') else q.difficulty,
+                    "options": json.loads(q.options) if q.options else None,
+                    "correct_answer": q.correct_answer,
+                    "explanation": q.explanation,
+                    "marks": section.marks,
+                })
+        return payload
 
     def _generate_gap_questions(self, course_id, question_type, count, used_ids):
         from services.question_generation_service import QuestionGenerationService
@@ -245,18 +284,19 @@ class ExamService:
                     self.db.add(row)
                     self.db.commit()
                     self.db.refresh(row)
-                    if row.id not in used_ids:
-                        results.append({
-                            "id": row.id,
-                            "question_text": row.question_text,
-                            "question_type": row.question_type.value,
-                            "difficulty": row.difficulty.value,
-                            "options": json.loads(row.options) if row.options else None,
-                            "correct_answer": row.correct_answer,
-                            "explanation": row.explanation,
-                            "marks": 1,
-                            "generated_fresh": True,
-                        })
+                    if row.id in used_ids:
+                        continue
+                    results.append({
+                        "id": row.id,
+                        "question_text": row.question_text,
+                        "question_type": row.question_type.value,
+                        "difficulty": row.difficulty.value,
+                        "options": json.loads(row.options) if row.options else None,
+                        "correct_answer": row.correct_answer,
+                        "explanation": row.explanation,
+                        "marks": 1,
+                        "generated_fresh": True,
+                    })
                 except Exception as inner_e:
                     logger.error(f"Failed to save gap question: {inner_e}")
             return results[:count]

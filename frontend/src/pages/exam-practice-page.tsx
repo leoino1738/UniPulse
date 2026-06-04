@@ -1,14 +1,21 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import AppTopBar from '../components/AppTopBar';
 import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';
 import { getCourseMaterials } from '../services/course-service';
 import type { Course, CourseMaterial } from '../services/course-service';
-import { submitExamPaper, getExamSubmission, markExamSubmission, listPapers, generatePaper, listExamConfigs } from '../services/exam-service';
-import type { PaperSummary, ExamConfigSummary } from '../services/exam-service';
+import {
+  createExamConfig,
+  submitExamPaper,
+  getExamSubmission,
+  markExamSubmission,
+  generatePaper,
+  listExamConfigs,
+  listPapers,
+} from '../services/exam-service';
 import type { MarkingResult, QuestionResult } from '../services/exam-service';
 import type { ExamSubmissionResponse } from '../services/exam-service';
+import type { ExamPaperDetail, ExamConfigSectionInput } from '../services/exam-service';
 
 // ─── Class colors ─────────────────────────────────────────────────────────────
 
@@ -33,17 +40,24 @@ type QuestionState = 'unvisited' | 'current' | 'done' | 'skip';
 
 interface ExamQuestion {
   n: number;
+  sectionId: number;
+  questionId: number | null;
   type: QuestionType;
+  backendType: string;
   text: string;
   options?: string[];
   answer: number | string | null;
   state: QuestionState;
+  marks: number;
+  correctAnswer?: string | null;
+  explanation?: string | null;
 }
 
 // ─── Past exams demo data ──────────────────────────────────────────────────────
 
 interface PastExam {
   id: string;
+  paperId: number;
   title: string;
   classCode: string;
   classColor: string;
@@ -52,14 +66,8 @@ interface PastExam {
   grade: string;
   time: string;
   date: string;
+  markingResult: MarkingResult | null;
 }
-
-const PAST_EXAMS: PastExam[] = [
-  { id: 'p1', title: 'OOP — End of semester mock',    classCode: 'INFO1113', classColor: '#0099B8', source: 'Week 1–12 lecture slides.pdf',       score: 87, grade: 'HD', time: '1h 42m', date: 'May 14' },
-  { id: 'p2', title: 'DSA mid-semester',              classCode: 'COMP2123', classColor: '#023e8a', source: 'Past paper 2023 S1.pdf',               score: 82, grade: 'D',  time: '58m',     date: 'May 8'  },
-  { id: 'p3', title: 'Microeconomics chapter recap',  classCode: 'ECON1001', classColor: '#7C3AED', source: 'Ch. 4–7 notes.docx',                  score: 71, grade: 'CR', time: '1h 5m',   date: 'May 2'  },
-  { id: 'p4', title: 'Probability — full mock',       classCode: 'STAT2011', classColor: '#D97706', source: 'Tute pack + lecture 1–8.pdf',          score: 58, grade: 'P',  time: '1h 28m',  date: 'Apr 28' },
-];
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -71,6 +79,8 @@ const IconClock     = () => <svg className="w-3 h-3" fill="none" viewBox="0 0 24
 const IconFile      = () => <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></svg>;
 const IconChevDown  = () => <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M6 9l6 6 6-6" /></svg>;
 const IconChevLeft  = () => <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M15 19l-7-7 7-7" /></svg>;
+
+type GeneratedPaper = ExamPaperDetail;
 
 // ─── File type badge ───────────────────────────────────────────────────────────
 
@@ -252,6 +262,19 @@ function PastExamRow({ exam, onReview }: { exam: PastExam; onReview: () => void 
   );
 }
 
+function formatExamTime(minutes: number): string {
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return mins === 0 ? `${hours}h` : `${hours}h ${mins}m`;
+}
+
+function formatExamDate(input: string | Date): string {
+  const date = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(date);
+}
+
 // ─── Field ─────────────────────────────────────────────────────────────────────
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -283,8 +306,13 @@ interface SetupProps {
   difficulty: string;
   setDifficulty: (v: string) => void;
   onGenerate: () => void;
-  onReview: () => void;
+  onStartExam: () => void;
+  onReview: (exam: PastExam) => void;
+  items: PastExam[];
+  pastExamsLoading: boolean;
   generated: boolean;
+  generateError: string | null;
+  generating: boolean;
 }
 
 function SetupView(p: SetupProps) {
@@ -400,12 +428,15 @@ function SetupView(p: SetupProps) {
 
             <button
               onClick={p.onGenerate}
-              disabled={!canGenerate}
+              disabled={!canGenerate || p.generating}
               className="mt-2 h-12 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-[#023e8a]/25 disabled:shadow-none"
               style={{ background: canGenerate ? 'linear-gradient(135deg, #023e8a, #006AA3)' : '#9aa2bc' }}
             >
-              <IconSparkle /> Generate Exam
+              <IconSparkle /> {p.generating ? 'Generating…' : 'Generate Exam'}
             </button>
+            {p.generateError && (
+              <p className="text-sm text-red-600 mt-2">{p.generateError}</p>
+            )}
           </div>
         </div>
       </div>
@@ -431,7 +462,7 @@ function SetupView(p: SetupProps) {
             </div>
           </div>
           <button
-            onClick={p.onGenerate}
+            onClick={p.onStartExam}
             className="bg-white text-[#023e8a] font-extrabold text-sm h-11 md:h-12 px-5 rounded-xl inline-flex items-center justify-center gap-2 shadow-lg hover:-translate-y-0.5 transition-transform flex-shrink-0 self-start sm:self-auto"
           >
             Start Exam <IconArrowRight />
@@ -445,38 +476,24 @@ function SetupView(p: SetupProps) {
           <h3 className="font-extrabold text-base tracking-tight">Past mock exams</h3>
           <span className="text-[11px] font-semibold text-[#023e8a] cursor-pointer hover:underline">View all →</span>
         </div>
-        {PAST_EXAMS.map(e => <PastExamRow key={e.id} exam={e} onReview={p.onReview} />)}
+        {p.pastExamsLoading && (
+          <div className="py-4 text-sm text-gray-500 border-t border-gray-100">
+            Loading past exams...
+          </div>
+        )}
+        {!p.pastExamsLoading && p.items.length === 0 ? (
+          <div className="py-8 text-center text-sm text-gray-500 border-t border-gray-100">
+            No submitted mock exams yet for this class.
+          </div>
+        ) : (
+          p.items.map(e => <PastExamRow key={e.id} exam={e} onReview={() => p.onReview(e)} />)
+        )}
       </div>
     </>
   );
 }
 
 // ─── Session view ──────────────────────────────────────────────────────────────
-
-function buildQuestions(count: number, mix: string): ExamQuestion[] {
-  const wantsBoth  = mix.startsWith('Mixed');
-  const onlyWritten = mix.startsWith('Written');
-  return Array.from({ length: count }, (_, i) => {
-    const isWritten = onlyWritten || (wantsBoth && i % 3 === 2);
-    return {
-      n: i + 1,
-      type: isWritten ? 'written' : 'mcq',
-      text: isWritten
-        ? (i === 11
-          ? 'Briefly explain <em>method overriding</em> in Java and contrast it with <em>method overloading</em>.'
-          : 'Discuss how polymorphism enables runtime flexibility, using a worked example.')
-        : `Which of the following best describes <em>method ${['overriding', 'overloading', 'dispatch', 'binding'][i % 4]}</em> in Java?`,
-      options: isWritten ? undefined : [
-        'A subclass provides a specific implementation of a method already in its superclass.',
-        'A class defines multiple methods with the same name but different parameter lists.',
-        'A static method is replaced at compile time based on the reference type.',
-        'An interface provides a default implementation all subclasses must use unchanged.',
-      ],
-      answer: null,
-      state: (i === 0 ? 'current' : 'unvisited') as QuestionState,
-    };
-  });
-}
 
 function durationToSeconds(d: string): number {
   if (d.startsWith('30')) return 30 * 60;
@@ -485,6 +502,117 @@ function durationToSeconds(d: string): number {
   if (d.startsWith('2'))  return 120 * 60;
   if (d.startsWith('3'))  return 180 * 60;
   return 90 * 60;
+}
+
+function durationToMinutes(d: string): number {
+  return Math.max(1, Math.round(durationToSeconds(d) / 60));
+}
+
+function difficultyMixFor(label: string) {
+  const lower = label.toLowerCase();
+  if (lower.startsWith('easy')) return { easy: 0.6, medium: 0.3, hard: 0.1 };
+  if (lower.startsWith('hard')) return { easy: 0.1, medium: 0.3, hard: 0.6 };
+  if (lower.startsWith('mixed')) return { easy: 0.33, medium: 0.34, hard: 0.33 };
+  return { easy: 0.3, medium: 0.5, hard: 0.2 };
+}
+
+function buildSections(questionCount: number, mix: string): ExamConfigSectionInput[] {
+  const lower = mix.toLowerCase();
+  const normalized = Math.max(1, questionCount);
+
+  if (lower.startsWith('mcq')) {
+    return [{
+      name: 'Multiple choice',
+      instructions: 'Answer each multiple choice question by selecting the best option.',
+      question_type: 'MC',
+      marks: 1,
+      question_count: normalized,
+      weight: 100,
+      topic_ids: [],
+    }];
+  }
+
+  if (lower.startsWith('written')) {
+    return [{
+      name: 'Written response',
+      instructions: 'Answer each question in a concise paragraph or short explanation.',
+      question_type: 'SHORT_ANSWER',
+      marks: 1,
+      question_count: normalized,
+      weight: 100,
+      topic_ids: [],
+    }];
+  }
+
+  if (normalized === 1) {
+    return [{
+      name: 'Multiple choice',
+      instructions: 'Answer the question by selecting the best option.',
+      question_type: 'MC',
+      marks: 1,
+      question_count: 1,
+      weight: 100,
+      topic_ids: [],
+    }];
+  }
+
+  const mcCount = Math.max(1, Math.round(normalized * 0.6));
+  const writtenCount = Math.max(1, normalized - mcCount);
+
+  return [
+    {
+      name: 'Multiple choice',
+      instructions: 'Answer each multiple choice question by selecting the best option.',
+      question_type: 'MC',
+      marks: 1,
+      question_count: mcCount,
+      weight: 60,
+      topic_ids: [],
+    },
+    {
+      name: 'Written response',
+      instructions: 'Answer each question in a concise paragraph or short explanation.',
+      question_type: 'SHORT_ANSWER',
+      marks: 1,
+      question_count: writtenCount,
+      weight: 40,
+      topic_ids: [],
+    },
+  ];
+}
+
+function mapPaperToQuestions(paper: GeneratedPaper): ExamQuestion[] {
+  let n = 1;
+  return paper.sections.flatMap(section => (
+    section.questions.map(question => {
+      const isMcq = question.question_type === 'multiple_choice' || section.question_type === 'MC';
+      const nextQuestion: ExamQuestion = {
+        n: n++,
+        sectionId: section.section_id,
+        questionId: question.id ?? null,
+        type: isMcq ? 'mcq' : 'written',
+        backendType: question.question_type,
+        text: question.question_text,
+        options: question.options ?? undefined,
+        answer: null,
+        state: n === 2 ? 'current' : 'unvisited',
+        marks: question.marks,
+        correctAnswer: question.correct_answer ?? null,
+        explanation: question.explanation ?? null,
+      };
+      return nextQuestion;
+    })
+  ));
+}
+
+function normaliseAnswerForSubmit(question: ExamQuestion): string {
+  if (question.type === 'mcq') {
+    if (typeof question.answer === 'number') {
+      return String.fromCharCode(65 + question.answer);
+    }
+    return typeof question.answer === 'string' ? question.answer : '';
+  }
+  return typeof question.answer === 'string' ? question.answer : '';
 }
 
 interface SessionProps {
@@ -733,8 +861,8 @@ function ResultsView({ onRetake, onBack, markingResult }: { onRetake: () => void
             </div>
           </div>
           <div className="min-w-0">
-            <h2 className="text-[22px] font-extrabold tracking-tight">{grade} \u2014 {gradeLabel[grade] || grade}</h2>
-            <p className="text-[13px] text-white/80 mt-1">{total_marks_awarded} / {total_marks_available} marks \u00b7 {question_results.length} questions</p>
+            <h2 className="text-[22px] font-extrabold tracking-tight">{grade} — {gradeLabel[grade] || grade}</h2>
+            <p className="text-[13px] text-white/80 mt-1">{total_marks_awarded} / {total_marks_available} marks · {question_results.length} questions</p>
           </div>
         </div>
 
@@ -756,10 +884,10 @@ function ResultsView({ onRetake, onBack, markingResult }: { onRetake: () => void
 
         <div className="px-4 md:px-6 py-4 flex flex-col sm:flex-row gap-2.5 border-t border-gray-100">
           <button onClick={onBack} className="flex-1 h-11 md:h-10 rounded-lg border border-gray-200 hover:bg-gray-50 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5">
-            \u2190 Back to exams
+            ← Back to exams
           </button>
           <button onClick={onRetake} className="flex-1 h-11 md:h-10 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5">
-            \u21bb Retake exam
+            ↻ Retake exam
           </button>
         </div>
       </div>
@@ -794,7 +922,7 @@ function ResultsView({ onRetake, onBack, markingResult }: { onRetake: () => void
                     <span className={`text-[9.5px] font-bold uppercase tracking-wider px-1.5 py-px rounded-full ${tp === 'mcq' ? 'bg-[#eaf0fb] text-[#023e8a]' : 'bg-[#f5f3ff] text-violet-700'}`}>
                       {tp === 'mcq' ? 'MCQ' : 'Written'}
                     </span>
-                    \u00b7 {statusLabel} \u00b7 {q.marks_awarded} / {q.marks_available}
+                    · {statusLabel} · {q.marks_awarded} / {q.marks_available}
                   </p>
                 </div>
               </div>
@@ -864,7 +992,6 @@ function ConfirmSubmit({ answered, total, onCancel, onConfirm, submitting, error
 type View = 'setup' | 'session' | 'results';
 
 export default function ExamPracticePage() {
-  const navigate = useNavigate();
   const { courses } = useCourses();
 
   const [view, setView]                     = useState<View>('setup');
@@ -880,18 +1007,16 @@ export default function ExamPracticePage() {
   const [generated,   setGenerated]   = useState(false);
   const [questions,   setQuestions]   = useState<ExamQuestion[]>([]);
   const [showSubmit,  setShowSubmit]  = useState(false);
+  const [generating,  setGenerating]  = useState(false);
 
-  // Real-paper submission state. In mock mode `paperId` is null and the submit
-  // path keeps its original behavior so Alit's demo flow still works.
-  const [paperId] = useState<number | null>(null);
-  const [answersBySection] = useState<Record<string, Record<string, string>>>({});
+  const [paperId, setPaperId] = useState<number | null>(null);
   const [submitState, setSubmitState] = useState<'idle' | 'submitting' | 'error'>('idle');
   const [markingResult, setMarkingResult] = useState<MarkingResult | null>(null);
   const [submittedResponse, setSubmittedResponse] = useState<ExamSubmissionResponse | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  // `submittedResponse` is stored for the real-paper ResultsView to render from
-  // once the integration ticket (UP-XXX) lands. Reference it here so it remains
-  // wired in dev tools / future readers — TODO: pass to <ResultsView/>.
+  const [generateError, setGenerateError] = useState<string | null>(null);
+  const [pastExams, setPastExams] = useState<PastExam[]>([]);
+  const [pastExamsLoading, setPastExamsLoading] = useState(false);
   void submittedResponse;
 
   useEffect(() => {
@@ -901,7 +1026,20 @@ export default function ExamPracticePage() {
       .then(res => {
         if (cancelled || !res) return;
         setSubmittedResponse(res);
-        setView('results');
+        if (res.marking_result) {
+          setMarkingResult(res.marking_result);
+          setView('results');
+          return;
+        }
+        if (res.status === 'submitted') {
+          markExamSubmission(res.submission_id)
+            .then(result => {
+              if (cancelled) return;
+              setMarkingResult(result);
+              setView('results');
+            })
+            .catch(() => { /* surface only when user submits again */ });
+        }
       })
       .catch(() => { /* non-404 errors swallowed for now — surfaced on submit attempt */ });
     return () => { cancelled = true; };
@@ -928,13 +1066,91 @@ export default function ExamPracticePage() {
     return m;
   }, [materialsByClass]);
 
-  // TODO: wire real paper data — see ticket UP-XXX
-  // (replace buildQuestions with generateExam() → getExamPaper(), populate
-  // `paperId` + `answersBySection` so the real submit path activates.)
-  const handleGenerate = () => {
-    setQuestions(buildQuestions(qCount, mix));
-    setGenerated(true);
-    setView('session');
+  const loadPastExams = useCallback(async (courseId: number) => {
+    setPastExamsLoading(true);
+    try {
+      const configs = await listExamConfigs(courseId);
+      const courseIndex = Math.max(0, courses.findIndex(c => c.id === courseId));
+      const classColor = colorForClass(courseIndex);
+      const rows = await Promise.all(
+        configs.map(async cfg => {
+          const papers = await listPapers(cfg.id);
+          return Promise.all(
+            papers.map(async paper => {
+              const submission = await getExamSubmission(paper.paper_id).catch(() => null);
+              if (!submission?.marking_result) return null;
+              const result = submission.marking_result;
+              const score = Math.max(0, Math.round(result.score_percentage ?? 0));
+              return {
+                id: `paper-${paper.paper_id}`,
+                paperId: paper.paper_id,
+                title: `${cfg.name} — Paper ${paper.paper_number}`,
+                classCode: currentClass?.code ?? 'Exam',
+                classColor,
+                source: `Generated from ${paper.total_questions} question${paper.total_questions === 1 ? '' : 's'}`,
+                score,
+                grade: result.grade ?? 'N/A',
+                time: formatExamTime(paper.duration_minutes),
+                date: formatExamDate(paper.created_at),
+                markingResult: result,
+              } as PastExam;
+            })
+          );
+        })
+      );
+      const flattened = rows.flat().filter((item): item is PastExam => Boolean(item));
+      flattened.sort((a, b) => b.paperId - a.paperId);
+      setPastExams(flattened);
+    } catch {
+      setPastExams([]);
+    } finally {
+      setPastExamsLoading(false);
+    }
+  }, [courses, currentClass?.code]);
+
+  useEffect(() => {
+    if (selectedCourseId == null) {
+      setPastExams([]);
+      return;
+    }
+    void loadPastExams(selectedCourseId);
+  }, [selectedCourseId, loadPastExams]);
+
+  const handleGenerate = async () => {
+    if (selectedCourseId == null || selectedMaterials.size === 0) return;
+
+    setSubmitError(null);
+    setGenerateError(null);
+    setGenerating(true);
+    setSubmitState('idle');
+    setMarkingResult(null);
+    setSubmittedResponse(null);
+    setShowSubmit(false);
+    setGenerated(false);
+    setQuestions([]);
+
+    try {
+      const config = await createExamConfig({
+        course_id: selectedCourseId,
+        name: `${currentClass?.code ?? 'Exam'} mock exam`,
+        total_marks: qCount,
+        duration_minutes: durationToMinutes(duration),
+        difficulty_mix: difficultyMixFor(difficulty),
+        sections: buildSections(qCount, mix),
+      });
+
+      const paper = await generatePaper(config.id);
+      setPaperId(paper.paper_id);
+      setQuestions(mapPaperToQuestions(paper));
+      setGenerated(true);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to generate exam. Please try again.';
+      setGenerateError(message);
+      setGenerated(false);
+      setPaperId(null);
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const handleConfirmSubmit = async () => {
@@ -947,8 +1163,21 @@ export default function ExamPracticePage() {
     setSubmitError(null);
     setSubmitState('submitting');
     try {
-      const res = await submitExamPaper(paperId, answersBySection);
-      setSubmittedResponse(res);
+      const answersBySection = questions.reduce((acc, question) => {
+        if (question.questionId == null) return acc;
+        const sectionKey = String(question.sectionId);
+        if (!acc[sectionKey]) acc[sectionKey] = {};
+        acc[sectionKey][String(question.questionId)] = normaliseAnswerForSubmit(question);
+        return acc;
+      }, {} as Record<string, Record<string, string>>);
+
+      const submission = await submitExamPaper(paperId, answersBySection);
+      setSubmittedResponse(submission);
+      const result = await markExamSubmission(submission.submission_id);
+      setMarkingResult(result);
+      if (selectedCourseId != null) {
+        void loadPastExams(selectedCourseId);
+      }
       setSubmitState('idle');
       setShowSubmit(false);
       setView('results');
@@ -960,6 +1189,20 @@ export default function ExamPracticePage() {
   };
 
   const ansCount = questions.filter(q => q.state === 'done').length;
+  const handleReviewPastExam = (exam: PastExam) => {
+    if (!exam.markingResult) return;
+    setMarkingResult(exam.markingResult);
+    setSubmittedResponse({
+      submission_id: exam.markingResult.submission_id,
+      paper_id: exam.paperId,
+      submitted_at: new Date(exam.markingResult.marked_at).toISOString(),
+      status: 'marked',
+      score: Math.round(exam.markingResult.total_marks_awarded),
+      marking_result: exam.markingResult,
+      marked_at: new Date(exam.markingResult.marked_at).toISOString(),
+    });
+    setView('results');
+  };
 
   return (
     <div className="min-h-screen text-gray-900" style={{ backgroundColor: '#f8f9fa' }}>
@@ -987,8 +1230,8 @@ export default function ExamPracticePage() {
                 </button>
               )}
               {view === 'setup' && (
-                <button onClick={handleGenerate} disabled={selectedMaterials.size === 0} className="h-11 md:h-10 px-4 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-                  <IconPlus /> New Exam
+                <button onClick={handleGenerate} disabled={selectedMaterials.size === 0 || generating} className="h-11 md:h-10 px-4 rounded-lg bg-[#023e8a] hover:bg-[#03045E] text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                  <IconPlus /> {generating ? 'Generating…' : 'New Exam'}
                 </button>
               )}
             </div>
@@ -1013,8 +1256,13 @@ export default function ExamPracticePage() {
               mix={mix}           setMix={setMix}
               difficulty={difficulty} setDifficulty={setDifficulty}
               onGenerate={handleGenerate}
-              onReview={() => setView('results')}
+              onStartExam={() => setView('session')}
+              onReview={handleReviewPastExam}
+              items={pastExams}
+              pastExamsLoading={pastExamsLoading}
               generated={generated}
+              generateError={generateError}
+              generating={generating}
             />
           )}
 

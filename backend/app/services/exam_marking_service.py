@@ -53,20 +53,20 @@ class ExamMarkingService:
                 correct_answer = model_answers_map.get(q_id, q.get("correct_answer", ""))
                 marks_available = q.get("marks", section.get("marks", 1))
 
-            result = mark_question(
-                question_type=q.get("question_type", "short_answer"),
-                question_text=q.get("question_text", ""),
-                correct_answer=correct_answer,
-                student_answer=student_answer,
-                marks_available=marks_available,
-                marking_criteria=q.get("explanation", ""),
-                question_id=q.get("id"),
-            )
+                result = mark_question(
+                    question_type=q.get("question_type", "short_answer"),
+                    question_text=q.get("question_text", ""),
+                    correct_answer=correct_answer,
+                    student_answer=student_answer,
+                    marks_available=marks_available,
+                    marking_criteria=q.get("explanation", ""),
+                    question_id=q.get("id"),
+                )
 
-            total_marks_awarded += result.marks_awarded
-            total_marks_available += marks_available
+                total_marks_awarded += result.marks_awarded
+                total_marks_available += marks_available
 
-            question_results.append({
+                question_results.append({
                     "question_id": q.get("id"),
                     "question_text": q.get("question_text"),
                     "question_type": result.question_type,
