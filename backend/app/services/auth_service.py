@@ -43,6 +43,15 @@ class AuthService:
     def __init__(self, db: Session):
         self.db = db
 
+    def get_user(self, user_id: int) -> User:
+        """Re-fetch a user bound to this service's session."""
+        user = self.db.get(User, user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+            )
+        return user
+
     # ── Existing methods ───────────────────────────────────────────────────────
 
     def find_or_create_oauth_user(self, email: str, name: str, provider: str) -> tuple[User, TokenPair]:
