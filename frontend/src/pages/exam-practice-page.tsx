@@ -5,7 +5,7 @@ import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';
 import { getCourseMaterials } from '../services/course-service';
 import type { Course, CourseMaterial } from '../services/course-service';
-import { submitExamPaper, getExamSubmission, markExamSubmission, listPapers, generatePaper, listExamConfigs } from '../services/exam-service';
+import { submitExamPaper, getExamSubmission, markExamSubmission, listPapers, generatePaper, listExamConfigs, createExamConfig, getPaperDetail } from '../services/exam-service';
 import type { PaperSummary, ExamConfigSummary } from '../services/exam-service';
 import type { MarkingResult, QuestionResult } from '../services/exam-service';
 import type { ExamSubmissionResponse } from '../services/exam-service';
@@ -54,12 +54,7 @@ interface PastExam {
   date: string;
 }
 
-const PAST_EXAMS: PastExam[] = [
-  { id: 'p1', title: 'OOP — End of semester mock',    classCode: 'INFO1113', classColor: '#0099B8', source: 'Week 1–12 lecture slides.pdf',       score: 87, grade: 'HD', time: '1h 42m', date: 'May 14' },
-  { id: 'p2', title: 'DSA mid-semester',              classCode: 'COMP2123', classColor: '#023e8a', source: 'Past paper 2023 S1.pdf',               score: 82, grade: 'D',  time: '58m',     date: 'May 8'  },
-  { id: 'p3', title: 'Microeconomics chapter recap',  classCode: 'ECON1001', classColor: '#7C3AED', source: 'Ch. 4–7 notes.docx',                  score: 71, grade: 'CR', time: '1h 5m',   date: 'May 2'  },
-  { id: 'p4', title: 'Probability — full mock',       classCode: 'STAT2011', classColor: '#D97706', source: 'Tute pack + lecture 1–8.pdf',          score: 58, grade: 'P',  time: '1h 28m',  date: 'Apr 28' },
-];
+const PAST_EXAMS: PastExam[] = []; // loaded from API
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -883,16 +878,15 @@ export default function ExamPracticePage() {
 
   // Real-paper submission state. In mock mode `paperId` is null and the submit
   // path keeps its original behavior so Alit's demo flow still works.
-  const [paperId] = useState<number | null>(null);
-  const [answersBySection] = useState<Record<string, Record<string, string>>>({});
+  const [paperId, setPaperId] = useState<number | null>(null);
+  const [answersBySection, setAnswersBySection] = useState<Record<string, Record<string, string>>>({});
   const [submitState, setSubmitState] = useState<'idle' | 'submitting' | 'error'>('idle');
-  const [markingResult, setMarkingResult] = useState<MarkingResult | null>(null);
   const [submittedResponse, setSubmittedResponse] = useState<ExamSubmissionResponse | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  // `submittedResponse` is stored for the real-paper ResultsView to render from
-  // once the integration ticket (UP-XXX) lands. Reference it here so it remains
-  // wired in dev tools / future readers — TODO: pass to <ResultsView/>.
-  void submittedResponse;
+  const [markingResult, setMarkingResult] = useState<MarkingResult | null>(null);
+  const [realPaperData, setRealPaperData] = useState<Record<string, unknown> | null>(null);
+  const [generating, setGenerating] = useState(false);
+
 
   useEffect(() => {
     if (paperId == null) return;
@@ -928,21 +922,97 @@ export default function ExamPracticePage() {
     return m;
   }, [materialsByClass]);
 
-  // TODO: wire real paper data — see ticket UP-XXX
-  // (replace buildQuestions with generateExam() → getExamPaper(), populate
-  // `paperId` + `answersBySection` so the real submit path activates.)
-  const handleGenerate = () => {
-    setQuestions(buildQuestions(qCount, mix));
-    setGenerated(true);
-    setView('session');
+  const handleGenerate = async () => {
+    if (!selectedCourseId) return;
+    setGenerating(true);
+    try {
+      // Determine section config from mix setting
+      const wantsBoth = mix.startsWith('Mixed');
+      const onlyWritten = mix.startsWith('Written');
+      const sections = [];
+      if (!onlyWritten) {
+        const mcCount = wantsBoth ? Math.ceil(qCount * 0.7) : qCount;
+        sections.push({ name: 'Multiple Choice', question_type: 'MC', marks: 2, question_count: mcCount });
+      }
+      if (onlyWritten || wantsBoth) {
+        const saCount = wantsBoth ? qCount - Math.ceil(qCount * 0.7) : qCount;
+        sections.push({ name: 'Written', question_type: 'SHORT_ANSWER', marks: 5, question_count: saCount });
+      }
+
+      // Create config and generate
+      const config = await createExamConfig({
+        course_id: selectedCourseId,
+        name: `${currentClass?.code ?? 'Mock'} exam`,
+        total_marks: sections.reduce((a, s) => a + s.marks * s.question_count, 0),
+        duration_minutes: durationToSeconds(duration) / 60,
+        sections,
+      });
+
+      const paper = await generatePaper(config.id) as Record<string, unknown>;
+      const pid = (paper as any).paper_id;
+      setPaperId(pid);
+      setRealPaperData(paper);
+
+      // Convert paper questions to ExamQuestion format
+      const paperSections = (paper as any).sections || [];
+      const examQuestions: ExamQuestion[] = [];
+      const sectionAnswers: Record<string, Record<string, string>> = {};
+      let n = 1;
+      for (const sec of paperSections) {
+        const secId = String(sec.section_id);
+        sectionAnswers[secId] = {};
+        for (const q of sec.questions || []) {
+          const isMC = q.question_type === 'multiple_choice' || q.question_type === 'MC' || q.question_type === 'MULTIPLE_CHOICE';
+          examQuestions.push({
+            n,
+            type: isMC ? 'mcq' : 'written',
+            text: q.question_text,
+            options: isMC ? (q.options || []).map((o: string) => o.replace(/^[A-D]\.\s*/, '')) : undefined,
+            answer: null,
+            state: n === 1 ? 'current' : 'unvisited',
+          });
+          n++;
+        }
+      }
+      setAnswersBySection(sectionAnswers);
+      setQuestions(examQuestions);
+      setGenerated(true);
+      setView('session');
+    } catch (e) {
+      console.error('Exam generation failed:', e);
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const handleConfirmSubmit = async () => {
     if (paperId == null) {
-      // Mock mode — preserve original behavior.
       setShowSubmit(false);
       setView('results');
       return;
+    }
+    // Collect answers from questions into section format
+    if (realPaperData) {
+      const paperSections = (realPaperData as any).sections || [];
+      const collected: Record<string, Record<string, string>> = {};
+      let qIdx = 0;
+      for (const sec of paperSections) {
+        const secId = String(sec.section_id);
+        collected[secId] = {};
+        for (const q of sec.questions || []) {
+          const examQ = questions[qIdx];
+          if (examQ && examQ.answer != null) {
+            const qId = String(q.id ?? qIdx);
+            if (examQ.type === 'mcq' && typeof examQ.answer === 'number') {
+              collected[secId][qId] = String.fromCharCode(65 + examQ.answer);
+            } else {
+              collected[secId][qId] = String(examQ.answer);
+            }
+          }
+          qIdx++;
+        }
+      }
+      setAnswersBySection(collected);
     }
     setSubmitError(null);
     setSubmitState('submitting');
