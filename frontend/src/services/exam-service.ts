@@ -10,7 +10,7 @@ export interface ExamSubmissionResponse {
   submitted_at: string;
   status: ExamSubmissionStatus;
   score: number | null;
-  marking_result: Record<string, unknown> | null;
+  marking_result: MarkingResult | null;
   marked_at: string | null;
 }
 
@@ -81,22 +81,75 @@ export interface ExamConfigSummary {
   created_at: string;
 }
 
+export interface ExamConfigSectionInput {
+  name: string;
+  instructions?: string;
+  question_type: 'MC' | 'SHORT_ANSWER' | 'ESSAY' | 'multiple_choice' | 'short_answer' | 'essay';
+  marks: number;
+  question_count: number;
+  weight?: number;
+  topic_ids?: number[];
+}
+
+export interface CreateExamConfigInput {
+  course_id: number;
+  name: string;
+  total_marks?: number;
+  duration_minutes?: number;
+  difficulty_mix?: { easy: number; medium: number; hard: number };
+  sections: ExamConfigSectionInput[];
+}
+
 export interface PaperSummary {
   paper_id: number;
   exam_config_id: number;
   paper_number: number;
   created_at: string;
+  duration_minutes: number;
   total_questions: number;
   submission?: ExamSubmissionResponse | null;
 }
 
-export async function createExamConfig(data: {
-  course_id: number;
+export interface ExamPaperQuestion {
+  id: number | null;
+  question_text: string;
+  question_type: 'multiple_choice' | 'short_answer' | 'essay' | string;
+  difficulty: 'easy' | 'medium' | 'hard' | string;
+  options?: string[] | null;
+  correct_answer?: string | null;
+  explanation?: string | null;
+  marks: number;
+}
+
+export interface ExamPaperSection {
+  section_id: number;
   name: string;
-  total_marks?: number;
-  duration_minutes?: number;
-  sections: { name: string; question_type: string; marks: number; question_count: number }[];
-}): Promise<ExamConfigSummary> {
+  instructions: string;
+  question_type: 'MC' | 'SHORT_ANSWER' | 'ESSAY' | string;
+  marks: number;
+  questions: ExamPaperQuestion[];
+}
+
+export interface ExamPaperCoverage {
+  total_questions: number;
+  topics_available: number;
+  sections: number;
+}
+
+export interface ExamPaperDetail {
+  paper_id: number;
+  exam_config_id: number;
+  paper_number: number;
+  created_at: string;
+  exam_id: number;
+  name: string;
+  total_marks: number;
+  duration_minutes: number;
+  sections: ExamPaperSection[];
+  coverage: ExamPaperCoverage;
+}
+
+export async function createExamConfig(data: CreateExamConfigInput): Promise<ExamConfigSummary> {
   const res = await api.post('/api/exams/config', data);
   return res.data;
 }
@@ -107,7 +160,7 @@ export async function listExamConfigs(courseId?: number): Promise<ExamConfigSumm
   return Array.isArray(res.data) ? res.data : [res.data];
 }
 
-export async function generatePaper(configId: number): Promise<Record<string, unknown>> {
+export async function generatePaper(configId: number): Promise<ExamPaperDetail> {
   const res = await api.post(`/api/exams/${configId}/generate`);
   return res.data;
 }
@@ -117,7 +170,7 @@ export async function listPapers(configId: number): Promise<PaperSummary[]> {
   return res.data;
 }
 
-export async function getPaperDetail(paperId: number): Promise<Record<string, unknown>> {
+export async function getPaperDetail(paperId: number): Promise<ExamPaperDetail> {
   const res = await api.get(`/api/exams/paper/${paperId}`);
   return res.data;
 }
