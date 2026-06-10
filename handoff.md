@@ -88,15 +88,16 @@ Prompts live in `services/ai/prompts/` (`tutor_system.txt`, `feedback_system.txt
 - SMTP email via fastapi-mail + Gmail App Password (verification, password reset)
 - Avatar storage on DigitalOcean Spaces (`avatars/{user_id}/`)
 - Docker Compose: `api`, `worker`, `db` (Postgres 17), `redis` (Redis 7), `frontend`
-- **CI/CD (GitHub Actions):** `ci.yml` — backend ruff lint + format check, pytest with **75% coverage gate**, frontend ESLint + build, Docker build verification. `deploy.yml` — SSH deploy to a DigitalOcean droplet.
+- **CI/CD (GitHub Actions):** `ci.yml` — backend ruff lint + format check, pytest with **63% coverage gate** (spec requires 80%+ on new code), frontend ESLint + build, Docker build verification. `deploy.yml` — SSH deploy to a DigitalOcean droplet.
 
-### Tests (34 test files)
+### Tests (43 test files — but split across two trees, CI runs only one)
 
-- Routers: auth, courses, content, tutor, feedback, upload, exam
-- Services: PDF parser, chunker, processing pipeline, question schemas, storage, course service, content chunking, exam paper generation/retrieval
-- Models: question models
-- Integration: notes editing, attempt history, feedback, transcription, exam submission
-- Workers: RQ queue smoke tests
+⚠️ **Known issue (found 2026-06-10):** backend tests live in two parallel directories, and CI (`ci.yml` runs `cd app && pytest ../tests`) only executes `backend/tests/`:
+
+- `backend/tests/` (22 files) — **runs in CI.** Parsers, audio chunker/transcriber, topic extractor, AI cache, notes grouping/service, feedback scoring, question generation, router-service-layer conformance, upload types, queue smoke tests.
+- `backend/app/tests/` (21 files) — **NOT run in CI.** Includes the exam, feedback, and tutor router tests plus integration tests (notes editing, attempt history, transcription, exam generation). These pass or fail silently as far as CI is concerned.
+
+Unifying the two trees (or pointing CI at both) is likely the cheapest way to raise real coverage toward the 80% spec target — the missing tree covers exactly the modules with the least CI coverage today.
 
 ---
 
@@ -166,23 +167,48 @@ Prompts live in `services/ai/prompts/` (`tutor_system.txt`, `feedback_system.txt
 
 ---
 
-## What's Still Missing
+## Final Spec Review — 2026-06-10
 
-These are polish/infra items beyond the core spec — none block a demo.
+Full review of the codebase against the official client spec (*"UniPulse - AI-Powered University Study Assistant.pdf"*, 22 pages — Leo has the copy in `~/Downloads/`; also see `data/` in the repo). Verdict: **functionally feature-complete — all 5 core modules meet their acceptance criteria in the backend; the remaining gaps are one frontend bug, testing/coverage shortfalls, infra confirmation, and documentation.** Detailed file:line citations live in [docs/pre-deploy-findings.md](docs/pre-deploy-findings.md) (2026-06-07 — re-verified 2026-06-10, all still accurate).
 
-### Small feature gaps
+### Acceptance-criteria compliance (verified in code 2026-06-10)
+
+| Spec requirement | Status |
+|---|---|
+| Module 1 — MP3/MP4/WAV up to 500MB, processing progress, timestamped transcript, topic breakdown, exec summary <500 words, click-to-jump timeline | ✅ All verified |
+| Module 2 — PPTX/PDF upload, speaker-notes extraction, questions per section, MC + short answer, **slide attribution** (`chunk_id` + `source_slide_numbers`), attempt tracking | ✅ All verified |
+| Module 3 — PDF/DOCX/image upload + OCR, structured notes, KaTeX math, editable notes, **notes grouped by course unit** | ⚠️ Backend complete; **frontend `FileUpload.tsx` still blocks DOCX/images** (finding #1 below) |
+| Module 4 — text/DOCX upload, 4-criteria 1–10 rubric + overall grade, actionable feedback, inline passage highlights, rewrite suggestions, feedback history | ✅ All verified |
+| Module 5 — exam structure config, papers matching structure, material-sourced questions, mark allocations, AI marking with model answers, multiple unique papers per config | ✅ All verified (exam page wired to real API as of `25fdadb`) |
+| Architecture — 3-layer separation, JWT dual-token httpOnly + auto-refresh, async Redis/RQ pipeline, OpenAI + JSON mode + Pydantic validation, aggressive AI caching | ✅ All verified |
+| Bonus beyond spec — AI Tutor, flashcards, dashboard analytics, goals, calendar | ✅ Built |
+
+### Open gaps (priority order, owners in pre-deploy-findings.md)
+
+1. **DO Spaces storage down** — credits expired → `NoSuchBucket`; blocks *every* upload at runtime. Waiting on client top-up; consider local/MinIO fallback for demo insurance.
+2. **`FileUpload.tsx` blocks DOCX/images** — 5-line frontend fix unlocks already-finished Module 3 OCR (backend accepts DOCX/PNG/JPG/WEBP).
+3. **Coverage gate 63% vs spec's 80%+ on new code** — and CI only runs 22 of 43 test files (see Tests section above); merging the `backend/app/tests/` tree into CI is the highest-leverage fix.
+4. **Zero frontend tests, no E2E** — spec explicitly lists Playwright; Testing is 15% of the StudyPulse evaluation.
+5. **Staging deploy unconfirmed** — `deploy.yml` exists; nobody has confirmed the droplet is serving. Working Product is 25% of evaluation.
+6. **Docs incomplete** — have `adr-001-spec-deviations.md`, `backend-architecture.md`, `pre-deploy-findings.md`; spec also requires a **deployment runbook** and a **testing report with coverage metrics** (Documentation = 10%).
+
+### Minor feature seams (won't block a demo)
 - **Calendar edit** — only create/delete; no PATCH endpoint
-- **Material delete / re-process** — no endpoints or UI; a failed upload can't be retried or removed
-- **Material detail view** — can't view raw extracted text / transcript content outside the lecture timeline
+- **Material delete / re-process** — a failed upload can't be retried or removed
+- **Material detail view** — can't view raw extracted text outside the lecture timeline
+- **Mobile hardware QA** — responsive rounds 0–9 landed but unvalidated on real iOS Safari / Android Chrome
+- **Tutor retrieval** is keyword overlap, not embeddings; **no token streaming** in tutor responses
 
-### Infra & QA
-- **Staging deploy** — `deploy.yml` (SSH → DigitalOcean droplet) exists but the environment is not confirmed live
-- **E2E tests** — only unit/integration (34 test files); no Playwright/Cypress. Frontend CI is lint + build only (no component tests)
-- **Mobile hardware QA** — responsive layout landed (rounds 0–9) but not yet validated on real iOS Safari / Android Chrome devices
+---
 
-### Possible improvements (not gaps, but worth noting)
-- **Tutor retrieval** uses keyword token-overlap scoring, not embeddings/vector search — fine for small courses, weak on paraphrased questions
-- **No streaming** in tutor responses — shows "Thinking…" then the full answer; token streaming would improve perceived latency
+## Next Phase: Course Assignments (decided 2026-06-10)
+
+The team considers the build phase essentially done and is moving to the two remaining course deliverables, **each worth 45% of the class grade**:
+
+1. **Team Project Report and Delivered Product** — the written report plus the working product itself. The open gaps above (especially staging deploy, coverage, and the two missing docs) feed directly into the "Delivered Product" half; the spec's evaluation weights (Code Quality 25%, Working Product 25%, Testing 15%, Architecture 15%, Team Process 10%, Documentation 10%) are the closest rubric we have.
+2. **Management, Communication, Presentation** — team process evidence (sprints, PR reviews, standups, mentor check-ins), communication artifacts, and the final presentation/demo.
+
+A concrete work plan for both assignments is **not yet made** — Leo will plan this with Claude in an upcoming session. Inputs ready for that planning: this review, [docs/pre-deploy-findings.md](docs/pre-deploy-findings.md), and the spec PDF's Section 9 (Deliverables) + Section 12 (Evaluation Criteria).
 
 ---
 
