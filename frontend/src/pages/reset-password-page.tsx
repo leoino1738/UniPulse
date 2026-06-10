@@ -29,8 +29,8 @@ export default function ResetPasswordPage() {
       await resetPassword(token, newPassword);
       setDone(true);
       setTimeout(() => navigate('/auth'), 3000);
-    } catch (err: any) {
-      setError(err.message ?? 'Something went wrong.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong.');
     } finally {
       setLoading(false);
     }

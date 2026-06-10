@@ -58,8 +58,11 @@ jobs:
         env:
           DATABASE_URL: "sqlite://"
           REDIS_URL: "redis://localhost:6379"
+        # pytest.ini sets pythonpath=app, testpaths=tests, and importlib import
+        # mode (so duplicate test basenames coexist). Runs the single unified
+        # tests/ tree — previously backend/app/tests/ never ran in CI.
         run: |
-          cd app && python -m pytest ../tests --cov=. --cov-report=term-missing --cov-fail-under=63
+          python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=63
 
   # ── Frontend: Lint & Build ──
   frontend:

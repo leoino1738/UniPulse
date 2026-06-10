@@ -10,6 +10,7 @@ export default function AuthCallbackPage() {
     refreshUser()
       .then(() => navigate('/dashboard', { replace: true }))
       .catch(() => navigate('/auth', { replace: true }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount to complete the OAuth handshake
   }, []);
 
   return (

@@ -29,8 +29,6 @@ const QUESTION_COUNTS = [5, 10, 15, 20];
 
 function IconPlus()       { return <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path d="M12 5v14M5 12h14" /></svg>; }
 function IconSparkle()    { return <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l2.5 7.5L22 11l-7.5 2.5L12 21l-2.5-7.5L2 11l7.5-2.5z" /></svg>; }
-function IconClock()      { return <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>; }
-function IconCheck()      { return <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M9 11l3 3 8-8" /></svg>; }
 function IconArrowRight() { return <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}><path d="M5 12h14M13 6l6 6-6 6" /></svg>; }
 function IconClose()      { return <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}><path d="M6 6l12 12M18 6L6 18" /></svg>; }
 function IconCheckLg()    { return <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7}><path d="M9 11l3 3 8-8" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>; }
@@ -247,7 +245,6 @@ function QuizSession({
         <div className="grid grid-cols-1 gap-2.5">
           {options.map((opt, i) => {
             const isSelected = selected === i;
-            const isCorrect = opt === q.correct_answer;
             const isThisCorrect = opt.charAt(0) === q.correct_answer;
             let borderClass = 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/60';
             if (submitted) {
@@ -375,6 +372,7 @@ export default function QuizzesPage() {
         if (res.questions.length > 0) setQuestions(res.questions);
       }).catch(() => {});
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load existing questions once when courses arrive
   }, [courses]);
 
   function handleGenerated(qs: GeneratedQuestion[]) {

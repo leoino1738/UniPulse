@@ -14,10 +14,10 @@ function IconClock() { return <svg className="w-3 h-3" fill="none" viewBox="0 0 
 function IconPlay()  { return <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M5 3l14 9-14 9V3z"/></svg>; }
 function IconChevron() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7"/></svg>; }
 
-export default function LectureTimeline({ materialId, materialTitle }: { materialId: number; materialTitle: string }) {
+export default function LectureTimeline({ materialId }: { materialId: number; materialTitle?: string }) {
   const [topics, setTopics] = useState<Topic[]>([]);
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
-  const [fullText, setFullText] = useState('');
+  const [, setFullText] = useState('');
   const [activeTopic, setActiveTopic] = useState<number | null>(null);
   const [showTranscript, setShowTranscript] = useState(false);
   const [loading, setLoading] = useState(true);

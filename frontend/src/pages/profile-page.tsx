@@ -151,8 +151,8 @@ export default function ProfilePage() {
         student_id: studentId || undefined,
       });
       setSaveMsg({ type: 'success', text: 'Changes saved.' });
-    } catch (err: any) {
-      setSaveMsg({ type: 'error', text: err.message ?? 'Failed to save.' });
+    } catch (err) {
+      setSaveMsg({ type: 'error', text: err instanceof Error ? err.message : 'Failed to save.' });
     } finally {
       setSaving(false);
     }
@@ -173,8 +173,8 @@ export default function ProfilePage() {
     setAvatarUploading(true);
     try {
       await uploadAvatar(file);
-    } catch (err: any) {
-      setSaveMsg({ type: 'error', text: err.message ?? 'Avatar upload failed.' });
+    } catch (err) {
+      setSaveMsg({ type: 'error', text: err instanceof Error ? err.message : 'Avatar upload failed.' });
     } finally {
       setAvatarUploading(false);
       if (avatarInputRef.current) avatarInputRef.current.value = '';
@@ -198,8 +198,8 @@ export default function ProfilePage() {
       setNewPassword('');
       setConfirmPassword('');
       setSaveMsg({ type: 'success', text: 'Password changed successfully.' });
-    } catch (err: any) {
-      setPasswordError(err.message ?? 'Failed to change password.');
+    } catch (err) {
+      setPasswordError(err instanceof Error ? err.message : 'Failed to change password.');
     }
   }
 
@@ -212,9 +212,9 @@ export default function ProfilePage() {
       await authService.deleteAccount();
       await logout();
       navigate('/');
-    } catch (err: any) {
+    } catch (err) {
       setDeleting(false);
-      setSaveMsg({ type: 'error', text: err.message ?? 'Failed to delete account. Try refreshing the page.' });
+      setSaveMsg({ type: 'error', text: err instanceof Error ? err.message : 'Failed to delete account. Try refreshing the page.' });
       setShowDeleteConfirm(false);
     }
   }
