@@ -18,12 +18,17 @@ interface UploadState {
 const ALLOWED_TYPES = [
   'application/pdf',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
   'audio/mpeg',
   'audio/wav',
   'video/mp4',
 ];
 
-const ALLOWED_EXTENSIONS = ['PDF', 'PPTX', 'MP3', 'WAV', 'MP4'];
+const ALLOWED_EXTENSIONS = ['PDF', 'PPTX', 'DOCX', 'PNG', 'JPG', 'WEBP', 'MP3', 'WAV', 'MP4'];
 const MAX_SIZE_BYTES = 500 * 1024 * 1024; // 500MB
 
 function formatBytes(bytes: number): string {
@@ -151,7 +156,7 @@ export default function FileUpload({ courseId, onUploadComplete }: FileUploadPro
             ref={fileInputRef}
             type="file"
             className="hidden"
-            accept=".pdf,.pptx,.mp3,.wav,.mp4"
+            accept=".pdf,.pptx,.docx,.png,.jpg,.jpeg,.webp,.mp3,.wav,.mp4"
             onChange={handleFileChange}
           />
           <div className="flex flex-col items-center gap-3">
@@ -165,7 +170,7 @@ export default function FileUpload({ courseId, onUploadComplete }: FileUploadPro
                 Drop your file here or <span className="text-[#006AA3]">browse</span>
               </p>
               <p className="text-xs text-gray-400 mt-1">
-                PDF, PPTX, MP3, WAV, MP4 — up to 500MB
+                PDF, PPTX, DOCX, images (PNG/JPG/WEBP), MP3, WAV, MP4 — up to 500MB
               </p>
             </div>
           </div>
