@@ -74,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 
 // Custom hook — throws if used outside of AuthProvider
+// eslint-disable-next-line react-refresh/only-export-components -- colocated hook for the provider above
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within an AuthProvider');

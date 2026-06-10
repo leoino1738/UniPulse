@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import AppTopBar from '../components/AppTopBar';
 import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';

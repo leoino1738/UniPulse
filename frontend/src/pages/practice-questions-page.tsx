@@ -5,12 +5,10 @@ import AppSidebar from '../components/AppSidebar';
 import { useCourses } from '../hooks/useCourses';
 import {
   generateQuestions,
-  getAttemptHistory,
   getCourseMaterials,
   submitAttempt,
 } from '../services/course-service';
 import type {
-  AttemptHistoryItem,
   AttemptResponse,
   Course,
   CourseMaterial,
@@ -53,19 +51,6 @@ function FormatPill({ format, size = 'md' }: { format: Format; size?: 'sm' | 'md
   const padding = size === 'md' ? 'px-2.5 py-0.5' : 'px-1.5 py-px';
   const fs = size === 'md' ? 'text-[10.5px]' : 'text-[9.5px]';
   return <span className={`inline-flex items-center font-bold uppercase tracking-wider rounded-full ${padding} ${fs} ${cls}`}>{label}</span>;
-}
-
-function ChipRow<T extends string>({ label, options, value, onChange }: { label: string; options: { v: T; label: string }[]; value: T; onChange: (v: T) => void }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-[10.5px] font-bold uppercase tracking-widest text-gray-400">{label}</span>
-      <div className="flex gap-1.5">
-        {options.map(o => (
-          <button key={o.v} onClick={() => onChange(o.v)} className={`px-3 py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors ${value === o.v ? 'bg-[#023e8a] text-white border-[#023e8a]' : 'bg-white text-gray-700 border-gray-200 hover:border-gray-300'}`}>{o.label}</button>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 function PracticeCard({ set, onStart }: { set: PracticeSet; onStart: () => void }) {
@@ -623,9 +608,9 @@ function CreateModal({
 export default function PracticeQuestionsPage() {
   const navigate = useNavigate();
   const { courses } = useCourses();
-  const [statusFilter, setStatusFilter] = useState<'all' | Status>('all');
-  const [formatFilter, setFormatFilter] = useState<'all' | Format>('all');
-  const [classFilter, setClassFilter] = useState<string>('all');
+  const [statusFilter] = useState<'all' | Status>('all');
+  const [formatFilter] = useState<'all' | Format>('all');
+  const [classFilter] = useState<string>('all');
   const [showCreate, setShowCreate] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false);
 

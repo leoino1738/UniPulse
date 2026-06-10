@@ -637,6 +637,7 @@ function SessionView(p: SessionProps) {
 
   useEffect(() => {
     if (timeLeft === 0) p.onSubmit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- auto-submit only when the timer reaches zero
   }, [timeLeft]);
 
   const q = p.questions[current - 1];

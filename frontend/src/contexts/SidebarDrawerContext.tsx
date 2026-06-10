@@ -103,6 +103,7 @@ export function SidebarDrawerProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- colocated hook for the provider above
 export function useSidebarDrawer() {
   return useContext(SidebarDrawerContext);
 }

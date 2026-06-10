@@ -30,6 +30,7 @@ export default function VerifyEmailPage() {
         setErrorMsg(detail);
         setStatus('error');
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- verify only when the token changes
   }, [token]);
 
   return (
