@@ -3,7 +3,14 @@
 from unittest.mock import patch
 from uuid import uuid4
 
-from services.ai.cache import cache_get, cache_set, make_content_key
+from services.ai.cache import (
+    cache_get,
+    cache_set,
+    get_cached_questions,
+    make_cache_key,
+    make_content_key,
+    set_cached_questions,
+)
 from services.ai.notes_generator import NoteSection, StudyNotesResponse, generate_notes
 
 
@@ -25,6 +32,26 @@ def test_cache_roundtrip():
     assert cache_get(key) is None
     cache_set(key, {"a": 1, "b": [2, 3]})
     assert cache_get(key) == {"a": 1, "b": [2, 3]}
+
+
+def test_make_cache_key_is_order_independent_and_chunk_aware():
+    # Question-type order must not change the key.
+    assert make_cache_key(1, 5, "medium", ["mc", "short"]) == make_cache_key(
+        1, 5, "medium", ["short", "mc"]
+    )
+    # A chunk id namespaces the key so per-chunk generation never collides.
+    base = make_cache_key(1, 5, "medium", ["mc"])
+    chunked = make_cache_key(1, 5, "medium", ["mc"], chunk_id=7)
+    assert base != chunked
+    assert chunked.endswith(":chunk7")
+
+
+def test_question_cache_roundtrip():
+    key = make_cache_key(99, 3, "hard", ["short"], chunk_id=42)
+    assert get_cached_questions(key) is None
+    questions = [{"q": "What is X?", "a": "X"}, {"q": "Y?", "a": "Y"}]
+    set_cached_questions(key, questions)
+    assert get_cached_questions(key) == questions
 
 
 def test_generate_notes_uses_cache():
