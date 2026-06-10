@@ -99,6 +99,11 @@ jobs:
         working-directory: frontend
         run: npm run lint
 
+      - name: Vitest component tests
+        if: steps.check.outputs.exists == 'true'
+        working-directory: frontend
+        run: npm test
+
       - name: Build
         if: steps.check.outputs.exists == 'true'
         working-directory: frontend
