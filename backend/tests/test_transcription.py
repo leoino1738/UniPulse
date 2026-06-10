@@ -261,22 +261,10 @@ class TestMockWhisperAPI:
 
         assert transcript.language == "french"
 
-    def test_transcribe_raises_on_oversized_file(
-        self, client: TestClient, db_session: Session
-    ):
-        """transcribe() raises ValueError if file exceeds 25MB."""
-        from services.content_pipeline.audio_transcriber import WHISPER_MAX_BYTES
-        user = _register_and_auth(client, db_session)
-        course = _create_course(db_session, user.id)
-        material = _create_audio_material(db_session, course.id)
-
-        oversized = b"x" * (WHISPER_MAX_BYTES + 1)
-
-        with patch("services.storage_service.StorageService.download_file",
-                   return_value=oversized):
-            from services.content_pipeline.audio_transcriber import transcribe
-            with pytest.raises(ValueError, match="25MB"):
-                transcribe(material.file_url, material.id, db_session)
+    # NOTE: a former test asserted transcribe() raises ValueError on >25MB files.
+    # That contract was intentionally replaced: oversized audio is now split into
+    # Whisper-sized chunks via split_audio() rather than rejected. The chunking
+    # behaviour is covered by tests/services/test_audio_chunker.py.
 
 
 # ── Mock topic extraction tests ───────────────────────────────────────────────
@@ -459,50 +447,11 @@ class TestEdgeCases:
         assert "Segment 0 content" in transcript.content
         assert "Segment 49 content" in transcript.content
 
-    def test_topic_extractor_caps_at_100_segments(
-        self, client: TestClient, db_session: Session
-    ):
-        """Topic extractor only sends first 100 segments to AI."""
-        user = _register_and_auth(client, db_session)
-        course = _create_course(db_session, user.id)
-        material = _create_audio_material(db_session, course.id)
-
-        transcript = Transcript(
-            material_id=material.id,
-            content="Long lecture content.",
-            language="en",
-        )
-        db_session.add(transcript)
-        db_session.commit()
-        db_session.refresh(transcript)
-
-        # Add 150 segments
-        for i in range(150):
-            db_session.add(TranscriptSegment(
-                transcript_id=transcript.id,
-                index=i,
-                start_time=float(i * 5),
-                end_time=float((i + 1) * 5),
-                text=f"Segment {i} text.",
-            ))
-        db_session.commit()
-
-        captured_prompt = {}
-
-        def capture_call_ai(**kwargs):
-            captured_prompt["user_prompt"] = kwargs.get("user_prompt", "")
-            from services.content_pipeline.topic_extractor import TopicsResponse, TopicResult
-            return TopicsResponse(topics=[
-                TopicResult(title="Topic 1", start_time=0.0, end_time=100.0,
-                            summary="First topic summary.")
-            ])
-
-        with patch("services.content_pipeline.topic_extractor.call_ai", side_effect=capture_call_ai):
-            from services.content_pipeline.topic_extractor import extract_topics
-            extract_topics(material.id, transcript, db_session)
-
-        # Segment 100 should NOT appear in prompt (capped at 100)
-        assert "Segment 100 text" not in captured_prompt.get("user_prompt", "")
+    # NOTE: a former test asserted the extractor hard-caps at the first 100
+    # segments. That contract was intentionally replaced: all segments are now
+    # sent, split across character-bounded windows (multiple call_ai calls).
+    # The windowing/merge behaviour is covered by
+    # tests/services/test_topic_extractor.py.
 
     def test_segments_none_response_handled(
         self, client: TestClient, db_session: Session

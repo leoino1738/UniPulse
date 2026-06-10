@@ -16,9 +16,11 @@ from models.content import (
     CourseMaterial,
     MaterialType,
     ProcessingStatus,
+    StudyNote,
     Summary,
 )
 from models.course import Course
+from models.enrollment import Enrollment
 from models.user import User
 
 
@@ -421,3 +423,226 @@ class TestNotesIntegration:
         data = response.json()
         assert "backpropagation" in data["content"].lower()
         assert "backpropagation" in data["key_concepts"]
+
+
+# ── Notes editing endpoints (PATCH/reset/all) ─────────────────────────────────
+
+
+def _register_user(
+    client: TestClient,
+    db_session: Session,
+    *,
+    email: str = "owner@uni.edu.au",
+    name: str = "Owner User",
+) -> User:
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": email,
+            "password": "securepassword",
+            "name": name,
+            "university": "RMIT",
+        },
+    )
+    assert response.status_code in (200, 201), response.text
+    token = response.cookies["access_token"]
+    client.cookies.set("access_token", token)
+    return db_session.query(User).filter(User.email == email).first()
+
+
+def _seed_summary(
+    db_session: Session,
+    material_id: int,
+    *,
+    sections: list[dict] | None = None,
+    key_concepts: list[str] | None = None,
+    user_content: str | None = None,
+) -> StudyNote:
+    # The notes-editing endpoints (Module 3) operate on StudyNote, the editable
+    # study-notes row — kept separate from Summary (the Module 1 exec summary).
+    sections = sections or [
+        {
+            "heading": "Intro",
+            "summary": "An introduction to the topic.",
+            "key_terms": ["term-a", "term-b"],
+        }
+    ]
+    concepts = key_concepts or ["concept-a", "concept-b"]
+    note = StudyNote(
+        material_id=material_id,
+        content=json.dumps(sections),
+        key_concepts=json.dumps(concepts),
+        user_content=user_content,
+    )
+    db_session.add(note)
+    db_session.commit()
+    db_session.refresh(note)
+    return note
+
+
+class TestNotesEditingEndpoints:
+
+    def test_patch_notes_persists_user_content(
+        self, client: TestClient, db_session: Session
+    ):
+        """PATCH /api/notes/{material_id} stores user_content on the Summary row."""
+        user = _register_user(client, db_session)
+        course = _create_course(db_session, user.id)
+        material = _create_material(db_session, course.id)
+        _seed_summary(db_session, material.id)
+
+        edited_html = "<h2>My edits</h2><p>Hand-written notes.</p>"
+        response = client.patch(
+            f"/api/notes/{material.id}",
+            json={"user_content": edited_html},
+        )
+
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["user_content"] == edited_html
+        assert data["material_id"] == material.id
+
+        db_session.expire_all()
+        saved = db_session.query(StudyNote).filter_by(material_id=material.id).first()
+        assert saved.user_content == edited_html
+
+    def test_patch_notes_returns_404_when_no_summary(
+        self, client: TestClient, db_session: Session
+    ):
+        """PATCH returns 404 if the material has no Summary yet."""
+        user = _register_user(client, db_session)
+        course = _create_course(db_session, user.id)
+        material = _create_material(db_session, course.id)
+
+        response = client.patch(
+            f"/api/notes/{material.id}",
+            json={"user_content": "<p>edits</p>"},
+        )
+        assert response.status_code == 404
+
+    def test_reset_notes_clears_user_content(
+        self, client: TestClient, db_session: Session
+    ):
+        """POST /api/notes/{material_id}/reset nulls out user_content."""
+        user = _register_user(client, db_session)
+        course = _create_course(db_session, user.id)
+        material = _create_material(db_session, course.id)
+        _seed_summary(
+            db_session,
+            material.id,
+            user_content="<p>previous edits</p>",
+        )
+
+        response = client.post(f"/api/notes/{material.id}/reset")
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["user_content"] is None
+
+        db_session.expire_all()
+        saved = db_session.query(StudyNote).filter_by(material_id=material.id).first()
+        assert saved.user_content is None
+
+    def test_patch_notes_forbidden_for_other_user(
+        self, client: TestClient, db_session: Session
+    ):
+        """A user editing a material they don't own (and aren't enrolled in) gets 403."""
+        owner = _register_user(
+            client, db_session, email="owner@uni.edu.au", name="Owner"
+        )
+        course = _create_course(db_session, owner.id)
+        material = _create_material(db_session, course.id)
+        _seed_summary(db_session, material.id)
+
+        # Switch to a different user
+        client.cookies.clear()
+        _register_user(
+            client, db_session, email="intruder@uni.edu.au", name="Intruder"
+        )
+
+        response = client.patch(
+            f"/api/notes/{material.id}",
+            json={"user_content": "<p>tampered</p>"},
+        )
+        assert response.status_code == 403
+
+    def test_get_all_notes_returns_owned_and_enrolled(
+        self, client: TestClient, db_session: Session
+    ):
+        """GET /api/notes/all surfaces notes across owned and enrolled courses."""
+        user = _register_user(client, db_session)
+
+        owned = _create_course(db_session, user.id)
+        owned_material = _create_material(
+            db_session, owned.id, title="owned.pdf"
+        )
+        _seed_summary(db_session, owned_material.id)
+
+        # A course owned by someone else, but the user is enrolled in it.
+        other_user = User(
+            email="prof@uni.edu.au",
+            password_hash="x",
+            name="Prof",
+            university="RMIT",
+        )
+        db_session.add(other_user)
+        db_session.commit()
+        db_session.refresh(other_user)
+
+        enrolled_course = Course(
+            name="Enrolled Course",
+            code="ENR101",
+            university="RMIT",
+            semester="2026-T1",
+            owner_id=other_user.id,
+        )
+        db_session.add(enrolled_course)
+        db_session.commit()
+        db_session.refresh(enrolled_course)
+
+        enrolled_material = _create_material(
+            db_session, enrolled_course.id, title="enrolled.pdf"
+        )
+        _seed_summary(db_session, enrolled_material.id)
+
+        db_session.add(
+            Enrollment(user_id=user.id, course_id=enrolled_course.id)
+        )
+        db_session.commit()
+
+        response = client.get("/api/notes/all")
+        assert response.status_code == 200, response.text
+        items = response.json()
+        material_ids = {it["material_id"] for it in items}
+        assert owned_material.id in material_ids
+        assert enrolled_material.id in material_ids
+
+    def test_get_all_notes_excludes_other_users(
+        self, client: TestClient, db_session: Session
+    ):
+        """GET /api/notes/all hides notes from courses the user can't access."""
+        owner = _register_user(
+            client, db_session, email="owner@uni.edu.au", name="Owner"
+        )
+        course = _create_course(db_session, owner.id)
+        material = _create_material(db_session, course.id, title="hidden.pdf")
+        _seed_summary(db_session, material.id)
+
+        # Switch to a fresh, unrelated user.
+        client.cookies.clear()
+        _register_user(
+            client, db_session, email="stranger@uni.edu.au", name="Stranger"
+        )
+
+        response = client.get("/api/notes/all")
+        assert response.status_code == 200, response.text
+        items = response.json()
+        assert all(it["material_id"] != material.id for it in items)
+
+    def test_get_all_route_does_not_collide_with_course(
+        self, client: TestClient, db_session: Session
+    ):
+        """Ensure GET /all is matched before GET /course/{course_id}."""
+        _register_user(client, db_session)
+        response = client.get("/api/notes/all")
+        # We don't care about the body — only that the route is reachable.
+        assert response.status_code == 200

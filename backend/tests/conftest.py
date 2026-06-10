@@ -7,6 +7,27 @@ from main import app
 from models.base import get_session
 
 
+@pytest.fixture(autouse=True)
+def _flush_ai_cache():
+    """Start every test with an empty Redis.
+
+    The AI layer caches outputs in Redis (services/ai/cache.py, 24h TTL). Without
+    this, a cached response from an earlier test can satisfy a call that a later
+    test expects to mock — making assertions on prompt/model selection flaky and
+    order-dependent. Flushing up front keeps the suite deterministic.
+    """
+    from config import settings
+
+    try:
+        from redis import Redis
+
+        Redis.from_url(settings.REDIS_URL, decode_responses=True).flushdb()
+    except Exception:
+        # No Redis available (e.g. pure unit run) — cache calls already no-op.
+        pass
+    yield
+
+
 @pytest.fixture(name="db_session")
 def db_session_fixture():
     engine = create_engine(
