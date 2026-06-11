@@ -86,13 +86,15 @@ def test_generates_per_chunk_with_slide_attribution(db_session: Session):
             _request(material, count=5)
         )
 
-    # 2 chunks × 3 questions each
-    assert len(rows) == 6
-    assert stats["generated"] == 6
+    # Output is capped at the requested count (5): chunk 1 yields 3, chunk 2
+    # adds 2 more before the cap is hit.
+    assert len(rows) == 5
+    assert stats["generated"] == 5
 
-    # Each call requested the clamped per-section count (5) and a chunk_id.
+    # The requested count is now distributed across chunks (ceil), floored at the
+    # 3-question minimum: count=5 over 2 chunks → ceil(5/2) = 3 per section.
     for call in mock_gen.call_args_list:
-        assert call.kwargs["count"] == 5
+        assert call.kwargs["count"] == 3
         assert call.kwargs["chunk_id"] is not None
 
     # Every question is attributed to slide numbers from its chunk.
