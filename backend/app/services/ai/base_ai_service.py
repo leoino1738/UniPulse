@@ -45,6 +45,17 @@ def call_ai(
             max_tokens_key="summary",
         )
     """
+    from config import settings
+
+    if settings.AI_STUB_MODE:
+        from services.ai.ai_stub import build_stub
+
+        logger.warning(
+            "AI_STUB_MODE enabled — returning stub for %s (no OpenAI call)",
+            response_schema.__name__,
+        )
+        return build_stub(response_schema)
+
     client = get_client()
     last_error = None
 
