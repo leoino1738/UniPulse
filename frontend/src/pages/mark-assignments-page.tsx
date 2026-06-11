@@ -24,18 +24,18 @@ const TONE_STYLES = {
 } as const;
 
 function getBandFromScore(score: number) {
-  if (score >= 90) return { label: 'A+', abbr: 'A+', color: '#059669', bg: '#D6F0E2', desc: 'Outstanding — exceptional work.' };
-  if (score >= 80) return { label: 'A', abbr: 'A', color: '#059669', bg: '#D6F0E2', desc: 'Excellent — minor polish to ship.' };
-  if (score >= 70) return { label: 'B', abbr: 'B', color: '#023e8a', bg: '#DCEAF7', desc: 'Strong — a few targeted edits will lift further.' };
-  if (score >= 60) return { label: 'C', abbr: 'C', color: '#0099B8', bg: '#DBF2F7', desc: 'Solid foundation — opportunities to deepen analysis.' };
-  if (score >= 50) return { label: 'D', abbr: 'D', color: '#D97706', bg: '#FCE9CB', desc: 'On track — focus on the suggested next steps.' };
+  if (score >= 9) return { label: 'A+', abbr: 'A+', color: '#059669', bg: '#D6F0E2', desc: 'Outstanding — exceptional work.' };
+  if (score >= 8) return { label: 'A', abbr: 'A', color: '#059669', bg: '#D6F0E2', desc: 'Excellent — minor polish to ship.' };
+  if (score >= 7) return { label: 'B', abbr: 'B', color: '#023e8a', bg: '#DCEAF7', desc: 'Strong — a few targeted edits will lift further.' };
+  if (score >= 6) return { label: 'C', abbr: 'C', color: '#0099B8', bg: '#DBF2F7', desc: 'Solid foundation — opportunities to deepen analysis.' };
+  if (score >= 5) return { label: 'D', abbr: 'D', color: '#D97706', bg: '#FCE9CB', desc: 'On track — focus on the suggested next steps.' };
   return { label: 'F', abbr: 'F', color: '#DC2626', bg: '#FEE2E2', desc: 'Significant revision needed.' };
 }
 
 function criterionColor(score: number) {
-  if (score >= 85) return '#059669';
-  if (score >= 70) return '#0099B8';
-  if (score >= 55) return '#D97706';
+  if (score >= 8.5) return '#059669';
+  if (score >= 7) return '#0099B8';
+  if (score >= 5.5) return '#D97706';
   return '#7C3AED';
 }
 
@@ -127,10 +127,10 @@ function RealFeedbackPanel({ submission, title }: { submission: SubmissionWithFe
                 <div key={c.criterion}>
                   <div className="flex items-baseline justify-between mb-1">
                     <p className="text-sm font-semibold text-gray-900">{CRITERION_LABELS[c.criterion] ?? c.criterion}</p>
-                    <p className="text-xs text-gray-500"><span className="font-bold" style={{ color: colour }}>{Math.round(c.score)}</span><span className="text-gray-300"> / 100</span></p>
+                    <p className="text-xs text-gray-500"><span className="font-bold" style={{ color: colour }}>{Math.round(c.score)}</span><span className="text-gray-300"> / 10</span></p>
                   </div>
                   <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${c.score}%`, background: colour }} />
+                    <div className="h-full rounded-full" style={{ width: `${c.score * 10}%`, background: colour }} />
                   </div>
                   <p className="text-[11px] text-gray-500 mt-1">{c.comments}</p>
                 </div>
