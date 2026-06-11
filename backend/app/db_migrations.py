@@ -22,6 +22,24 @@ MIGRATIONS = [
     "ALTER TABLE exam_sections ADD COLUMN IF NOT EXISTS marks integer DEFAULT 1",
     "ALTER TABLE exam_sections ADD COLUMN IF NOT EXISTS weight float DEFAULT 0.0",
     'ALTER TABLE exam_sections ADD COLUMN IF NOT EXISTS "order" integer DEFAULT 0',
+    # Older databases created strengths/improvements/next_steps as text[]; the
+    # model expects JSON. Convert in place, preserving any existing rows.
+    """
+    DO $$
+    BEGIN
+        IF EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'assignment_feedback'
+              AND column_name = 'strengths'
+              AND data_type = 'ARRAY'
+        ) THEN
+            ALTER TABLE assignment_feedback
+                ALTER COLUMN strengths TYPE json USING to_json(strengths),
+                ALTER COLUMN improvements TYPE json USING to_json(improvements),
+                ALTER COLUMN next_steps TYPE json USING to_json(next_steps);
+        END IF;
+    END $$;
+    """,
 ]
 
 def run_migrations():
