@@ -19,37 +19,43 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.create_table(
-        "tutor_chat_sessions",
-        sa.Column("id", sa.Integer(), nullable=False),
-        sa.Column("user_id", sa.Integer(), nullable=False),
-        sa.Column("course_id", sa.Integer(), nullable=False),
-        sa.Column("title", sa.String(), nullable=False, server_default=sa.text("'New chat'")),
-        sa.Column("style", sa.String(), nullable=False, server_default=sa.text("'helpful'")),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
-        sa.Column("last_message_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
-        sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
-        sa.ForeignKeyConstraint(["course_id"], ["courses.id"]),
-        sa.PrimaryKeyConstraint("id"),
-    )
-    op.create_index("ix_tutor_chat_sessions_user_id", "tutor_chat_sessions", ["user_id"])
-    op.create_index("ix_tutor_chat_sessions_course_id", "tutor_chat_sessions", ["course_id"])
-    op.create_index("ix_tutor_chat_sessions_last_message_at", "tutor_chat_sessions", ["last_message_at"])
+    conn = op.get_bind()
+    inspector = sa.inspect(conn)
+    existing = inspector.get_table_names()
 
-    op.create_table(
-        "tutor_chat_messages",
-        sa.Column("id", sa.Integer(), nullable=False),
-        sa.Column("session_id", sa.Integer(), nullable=False),
-        sa.Column("role", sa.String(), nullable=False),
-        sa.Column("content", sa.Text(), nullable=False),
-        sa.Column("sources_json", sa.Text(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
-        sa.ForeignKeyConstraint(["session_id"], ["tutor_chat_sessions.id"]),
-        sa.PrimaryKeyConstraint("id"),
-    )
-    op.create_index("ix_tutor_chat_messages_session_id", "tutor_chat_messages", ["session_id"])
-    op.create_index("ix_tutor_chat_messages_created_at", "tutor_chat_messages", ["created_at"])
+    if "tutor_chat_sessions" not in existing:
+        op.create_table(
+            "tutor_chat_sessions",
+            sa.Column("id", sa.Integer(), nullable=False),
+            sa.Column("user_id", sa.Integer(), nullable=False),
+            sa.Column("course_id", sa.Integer(), nullable=False),
+            sa.Column("title", sa.String(), nullable=False, server_default=sa.text("'New chat'")),
+            sa.Column("style", sa.String(), nullable=False, server_default=sa.text("'helpful'")),
+            sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
+            sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
+            sa.Column("last_message_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
+            sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
+            sa.ForeignKeyConstraint(["course_id"], ["courses.id"]),
+            sa.PrimaryKeyConstraint("id"),
+        )
+        op.create_index("ix_tutor_chat_sessions_user_id", "tutor_chat_sessions", ["user_id"])
+        op.create_index("ix_tutor_chat_sessions_course_id", "tutor_chat_sessions", ["course_id"])
+        op.create_index("ix_tutor_chat_sessions_last_message_at", "tutor_chat_sessions", ["last_message_at"])
+
+    if "tutor_chat_messages" not in existing:
+        op.create_table(
+            "tutor_chat_messages",
+            sa.Column("id", sa.Integer(), nullable=False),
+            sa.Column("session_id", sa.Integer(), nullable=False),
+            sa.Column("role", sa.String(), nullable=False),
+            sa.Column("content", sa.Text(), nullable=False),
+            sa.Column("sources_json", sa.Text(), nullable=True),
+            sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
+            sa.ForeignKeyConstraint(["session_id"], ["tutor_chat_sessions.id"]),
+            sa.PrimaryKeyConstraint("id"),
+        )
+        op.create_index("ix_tutor_chat_messages_session_id", "tutor_chat_messages", ["session_id"])
+        op.create_index("ix_tutor_chat_messages_created_at", "tutor_chat_messages", ["created_at"])
 
 
 def downgrade() -> None:
