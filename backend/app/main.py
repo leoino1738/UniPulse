@@ -21,6 +21,9 @@ async def lifespan(app: FastAPI):
     yield
 
 
+from db_migrations import run_migrations
+run_migrations()
+
 app = FastAPI(
     title="UniPulse",
     description="AI-powered university study assistant",
