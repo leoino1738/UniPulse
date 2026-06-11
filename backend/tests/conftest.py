@@ -1,3 +1,12 @@
+import os
+
+# Some code paths construct OpenAI() directly (audio transcription, image OCR).
+# The SDK raises at construction if no key is present. Tests mock the *calls*,
+# not the constructor, so guarantee a dummy key exists — otherwise the suite
+# passes only where a real key happens to be in the environment (e.g. a dev
+# .env) and fails in CI, which has none. setdefault keeps any real key intact.
+os.environ.setdefault("OPENAI_API_KEY", "sk-test-dummy-key")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel, create_engine
