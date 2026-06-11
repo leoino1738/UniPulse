@@ -1,0 +1,4 @@
+[run]
+omit =
+    # E2E-only schema bootstrap (imports the app + create_all); not unit-tested.
+    */e2e_bootstrap.py

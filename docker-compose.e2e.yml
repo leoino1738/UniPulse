@@ -1,0 +1,118 @@
+# Self-contained stack for Playwright E2E. Brings up the full pipeline with
+# AI calls stubbed (AI_STUB_MODE) and object storage backed by a local MinIO
+# container, so uploads exercise the real storage path without DigitalOcean.
+#
+# Run on a dedicated project name + alternate host ports so it never clashes
+# with the dev `docker compose` stack:
+#
+#   docker compose -p unipulse-e2e -f docker-compose.e2e.yml up -d --build
+#
+# Frontend → http://localhost:3100   API → http://localhost:8100
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: unipulse
+    tmpfs:
+      - /var/lib/postgresql/data   # ephemeral — fresh DB every run
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    image: minio/minio
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+
+  # Waits for MinIO, creates the bucket, then exits. Gates api/worker startup
+  # so the bucket always exists before the first upload.
+  createbuckets:
+    image: minio/mc
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until /usr/bin/mc alias set local http://minio:9000 minioadmin minioadmin; do echo 'waiting for minio'; sleep 1; done;
+      /usr/bin/mc mb --ignore-existing local/unipulse;
+      /usr/bin/mc anonymous set download local/unipulse;
+      echo 'minio bucket ready';
+      "
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: e2e
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/unipulse
+      REDIS_URL: redis://redis:6379
+      AI_STUB_MODE: "true"
+      OPENAI_API_KEY: sk-e2e-stub
+      JWT_SECRET_KEY: e2e-test-secret
+      SPACES_KEY: minioadmin
+      SPACES_SECRET: minioadmin
+      SPACES_BUCKET: unipulse
+      SPACES_REGION: us-east-1
+      SPACES_ENDPOINT: http://minio:9000
+      CORS_ORIGINS: '["http://localhost:3100"]'
+    # Create the schema from models (see e2e_bootstrap.py for why not Alembic),
+    # then serve (no --reload, image code).
+    command: ["sh", "-c", "python e2e_bootstrap.py && uvicorn main:app --host 0.0.0.0 --port 8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      createbuckets:
+        condition: service_completed_successfully
+    ports:
+      - "8100:8000"
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: e2e
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/unipulse
+      REDIS_URL: redis://redis:6379
+      AI_STUB_MODE: "true"
+      OPENAI_API_KEY: sk-e2e-stub
+      JWT_SECRET_KEY: e2e-test-secret
+      SPACES_KEY: minioadmin
+      SPACES_SECRET: minioadmin
+      SPACES_BUCKET: unipulse
+      SPACES_REGION: us-east-1
+      SPACES_ENDPOINT: http://minio:9000
+    command: ["rq", "worker", "--url", "redis://redis:6379"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      createbuckets:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "3100:80"

@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     ANTHROPIC_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
+    # E2E/testing only: when true, call_ai() returns a schema-valid stub instead
+    # of hitting OpenAI. Must never be enabled in production.
+    AI_STUB_MODE: bool = False
 
     # Storage (DigitalOcean Spaces / S3-compatible)
     SPACES_KEY: str = ""
