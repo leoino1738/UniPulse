@@ -51,6 +51,8 @@ class QuestionGenerationService:
 
         if sections:
             for chunk in sections:
+                if len(valid_rows) >= request.count:
+                    break
                 ai_questions: list[AIQuestion] = generate_questions(
                     content=chunk.content,
                     count=per_section,
@@ -61,6 +63,8 @@ class QuestionGenerationService:
                 )
                 requested += per_section
                 for ai_q in ai_questions:
+                    if len(valid_rows) >= request.count:
+                        break
                     row = self._map_to_row(
                         ai_q,
                         request,
