@@ -34,9 +34,10 @@ class QuestionGenerationService:
         material = self._fetch_material(request.source_material_id, request.course_id)
 
         # Generate per section (chunk) so each question can be attributed back to
-        # the slide/page it came from. request.count is treated as a per-section
-        # target, clamped to the spec's 3–5 range.
-        per_section = max(MIN_PER_SECTION, min(MAX_PER_SECTION, request.count))
+        # the slide/page it came from.
+        # Distribute requested count across available chunks
+        # Will recalculate per_section after we know chunk count
+        per_section = request.count
 
         chunks = self.db.exec(
             select(Chunk)
@@ -44,6 +45,8 @@ class QuestionGenerationService:
             .order_by(Chunk.order_index)
         ).all()
         sections = list(chunks[:MAX_SECTIONS])
+        if sections:
+            per_section = max(MIN_PER_SECTION, -(-request.count // len(sections)))  # ceil division
 
         valid_rows: list[GeneratedQuestion] = []
         discarded = 0
@@ -81,12 +84,12 @@ class QuestionGenerationService:
             # chunking) — generate from the whole text, no slide attribution.
             ai_questions = generate_questions(
                 content=(material.extracted_text or "")[:6000],
-                count=per_section,
+                count=request.count,
                 difficulty=request.difficulty,
                 question_types=request.question_types,
                 material_id=request.source_material_id,
             )
-            requested += per_section
+            requested += request.count
             for ai_q in ai_questions:
                 row = self._map_to_row(ai_q, request)
                 if row is None:
