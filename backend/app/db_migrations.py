@@ -6,6 +6,10 @@ from models.base import engine
 logger = logging.getLogger(__name__)
 
 MIGRATIONS = [
+    # users table — columns added after initial schema
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS student_id character varying",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url character varying",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified boolean DEFAULT false",
     "ALTER TABLE generated_questions ADD COLUMN IF NOT EXISTS chunk_id integer",
     "ALTER TABLE generated_questions ADD COLUMN IF NOT EXISTS source_slide_numbers character varying",
     "ALTER TABLE generated_questions ADD COLUMN IF NOT EXISTS source_chunk_ids character varying",
