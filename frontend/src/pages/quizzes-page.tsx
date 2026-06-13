@@ -357,11 +357,16 @@ export default function QuizzesPage() {
   const { courses } = useCourses();
   const [showCreate, setShowCreate] = useState(false);
   const [showResults, setShowResults] = useState(false);
-  const [questions, setQuestions] = useState<GeneratedQuestion[]>([]);
+  const [questions, setQuestions] = useState<GeneratedQuestion[]>(() => {
+    try {
+      const s = sessionStorage.getItem('quiz_questions_v2');
+      return s ? JSON.parse(s) : [];
+    } catch { return []; }
+  });
   const [results, setResults] = useState<{ score: number; correct: number; total: number } | null>(null);
   const [sessionKey, setSessionKey] = useState(0);
 
-  // Quiz state kept in memory only — no sessionStorage persistence
+  useEffect(() => { sessionStorage.setItem("quiz_questions_v2", JSON.stringify(questions)); }, [questions]);
 
   // Questions are only loaded when user explicitly creates a quiz
 
@@ -459,7 +464,7 @@ export default function QuizzesPage() {
           {showResults && results && (
             <ResultsModal
               results={results}
-              onClose={() => setShowResults(false)}
+              onClose={() => { setShowResults(false); setQuestions([]); sessionStorage.removeItem("quiz_questions_v2"); }}
               onRetry={handleRetry}
             />
           )}
