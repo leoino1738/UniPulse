@@ -89,6 +89,8 @@ npm run dev    # http://localhost:3000
   verified locally via `docker compose up --build`. Once credits are restored, the
   deployment runbook in the project report describes the one-command redeploy
   (`docker compose up -d --build` on the droplet, schema self-initialises on startup)._
+- **Temporary VPS** http://209.38.28.117:3000/ available till 1st August, hosting the web app
+  on DigitalOcean Droplet for demonstration purposes and Spaces for file storage and management
 
 ## Release Notes
 
