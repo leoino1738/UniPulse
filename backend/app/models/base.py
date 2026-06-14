@@ -1,5 +1,6 @@
 from sqlmodel import SQLModel, Session, create_engine
 from .enrollment import Enrollment
+from .tutor import TutorChatMessage, TutorChatSession
 from config import settings
 
 engine = create_engine(

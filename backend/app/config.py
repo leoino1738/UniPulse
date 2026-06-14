@@ -24,10 +24,19 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 120  # 2 hours
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
 
+    # Google OAuth
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REDIRECT_URI: str = "http://localhost:8000/api/auth/google/callback"
+    FRONTEND_URL: str = "http://localhost:3000"
+
     # AI
     OPENAI_API_KEY: str = ""
     ANTHROPIC_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
+    # E2E/testing only: when true, call_ai() returns a schema-valid stub instead
+    # of hitting OpenAI. Must never be enabled in production.
+    AI_STUB_MODE: bool = False
 
     # Storage (DigitalOcean Spaces / S3-compatible)
     SPACES_KEY: str = ""
@@ -35,6 +44,13 @@ class Settings(BaseSettings):
     SPACES_BUCKET: str = "unipulse"
     SPACES_REGION: str = "syd1"
     SPACES_ENDPOINT: str = "https://syd1.digitaloceanspaces.com"
+
+    # Email (SMTP)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = "noreply@unipulse.app"
 
     # CORS
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]

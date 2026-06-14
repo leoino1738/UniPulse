@@ -34,6 +34,12 @@ frontend/node_modules/
 frontend/.next/
 frontend/dist/
 frontend/build/
+
+# ── Playwright E2E artifacts ─────────────────────────
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+frontend/.playwright/
 frontend/.env
 frontend/.env.*
 !frontend/.env.example
@@ -63,3 +69,5 @@ Thumbs.db
 # ── Alembic ──────────────────────────────────────────
 # Keep migrations/ tracked — only ignore auto-generated temp files
 backend/app/migrations/versions/__pycache__/
+cookies.txt
+cookies.txt
