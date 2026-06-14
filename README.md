@@ -83,7 +83,7 @@ npm run dev    # http://localhost:3000
 
 ## Links
 
-- **GitHub repository:** https://github.com/LegendaryTvish/UniPulse (branch: `develop`)
+- **GitHub repository:** https://github.com/LegendaryTvish/UniPulse (branch: `main`)
 - **Deployed app:** _Staging deployment is currently offline pending renewal of DigitalOcean
   credits (see Deployment section of the project report). The identical stack has been
   verified locally via `docker compose up --build`. Once credits are restored, the
