@@ -81,5 +81,58 @@ npm install
 npm run dev    # http://localhost:3000
 ```
 
+## Links
 
+- **GitHub repository:** https://github.com/LegendaryTvish/UniPulse (branch: `develop`)
+- **Deployed app:** _Staging deployment is currently offline pending renewal of DigitalOcean
+  credits (see Deployment section of the project report). The identical stack has been
+  verified locally via `docker compose up --build`. Once credits are restored, the
+  deployment runbook in the project report describes the one-command redeploy
+  (`docker compose up -d --build` on the droplet, schema self-initialises on startup)._
+
+## Release Notes
+
+**Current release: v1.0 (Capstone submission)**
+
+UniPulse is feature-complete for the capstone scope: students can upload lecture
+recordings and course materials, receive AI-generated notes/flashcards/practice
+questions, get rubric-scored feedback on assignments, and generate + sit + auto-mark
+full mock exams. All 13 API routers are live and covered by 267 automated tests
+(81.2% line coverage). Known limitations (rate limiting, HTTPS termination, two
+test-coverage gaps) are documented in the Cybersecurity and Testing sections of the
+project report.
+
+## Changelog
+
+### Sprint 7-8 — Stability & data integrity
+- Fixed question-generation count bug: requested question counts now distributed
+  correctly across content chunks (was previously clamped to 3-5 regardless of input)
+- Added `db_migrations.py`: idempotent startup migration runner that auto-applies
+  missing columns and one-time data fixes across all team environments
+- Normalised mixed-scale assignment scores (legacy 0-100 data vs new 1-10 validator)
+  to a single consistent 0-10 scale
+
+### Sprint 5-6 — Flashcards & UI fixes
+- New feature: AI-generated flashcards from course notes, with flip-card study mode
+- Fixed Mark Assignments score display (removed seven incorrect ×10 multiplications;
+  trend chart now correctly scaled 0-100)
+- Fixed Quizzes page: removed stale auto-loaded question sets, added versioned
+  session persistence and proper "Create Quiz" flow
+- Added multiple-choice support to Practice Questions format options
+
+### Sprint 4-5 — Exam study mode
+- New feature: exam configuration, paper generation, and AI auto-marking
+  - Paper assembly weighted by topic coverage from lecture content
+  - Type-specific question generation (MC via gpt-4o-mini, essays via gpt-4o)
+  - Three-strategy marking: instant MC matching, partial-credit short answer,
+    rubric-scored essays
+  - Multiple papers per config with zero question overlap
+- New marking results UI: score breakdown, per-question feedback, model answers
+
+### Sprint 1-3 — Core platform
+- Lecture import pipeline: upload → transcribe (Whisper) → topic extraction → summary
+- Practice question generation from slides/PDFs
+- Assignment feedback engine with rubric-based scoring (argument, structure,
+  evidence, clarity)
+- Authentication (email/password + Google OAuth), courses, calendar, dashboard
 
