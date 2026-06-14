@@ -52,6 +52,11 @@ MIGRATIONS = [
     """,
 ]
 
+DATA_FIXES = [
+    "UPDATE assignment_feedback SET overall_score = overall_score / 10.0 WHERE overall_score > 10",
+    "UPDATE feedback_criteria_scores SET score = score / 10.0 WHERE score > 10",
+]
+
 def run_migrations():
     """Run all migrations. Safe to call multiple times — IF NOT EXISTS handles idempotency."""
     with engine.connect() as conn:
@@ -62,3 +67,12 @@ def run_migrations():
                 logger.warning(f"Migration skipped: {e}")
         conn.commit()
     logger.info(f"DB migrations complete ({len(MIGRATIONS)} checked)")
+
+    # One-time data normalisation: old AI scores were 0-100, validator now enforces 1-10
+    with engine.connect() as conn:
+        for sql in DATA_FIXES:
+            try:
+                conn.execute(text(sql))
+            except Exception as e:
+                logger.warning(f"Data fix skipped: {e}")
+        conn.commit()

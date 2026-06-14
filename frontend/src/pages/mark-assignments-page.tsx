@@ -513,7 +513,7 @@ export default function MarkAssignmentsPage() {
   const realScores = submissions
     .filter(s => s.overall_score != null)
     .sort((a, b) => a.submission_id - b.submission_id)
-    .map(s => Math.round(s.overall_score!));
+    .map(s => Math.round(s.overall_score! * 10)); // convert 0-10 AI score to 0-100 for trend chart
 
   async function handleSubmitted() {
     const fresh = await listAllSubmissions();
