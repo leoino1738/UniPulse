@@ -92,6 +92,18 @@ npm run dev    # http://localhost:3000
 - **Temporary VPS** http://209.38.28.117:3000/ available till 1st August, hosting the web app
   on DigitalOcean Droplet for demonstration purposes and Spaces for file storage and management
 
+## Contributors
+
+Built by a team of five as an RMIT capstone project.
+
+| Name | GitHub | Primary areas |
+|---|---|---|
+| Alit | [@GedeAlitBagusArbawa](https://github.com/GedeAlitBagusArbawa) | Alembic migrations · File upload UI · Class detail UI |
+| Frandom Leo Inovejas | [@leoino1738](https://github.com/leoino1738) | Testing & CI/CD · Docker & Compose · Frontend pages + API wiring · Notes editing |
+| Lwin Ko | [@leonk0](https://github.com/leonk0) | Content pipeline — Whisper transcription, parsing, chunking |
+| Saaivignesh | [@Saaivignesh1](https://github.com/Saaivignesh1) | Auth · Backend architecture · Data models |
+| Tvisha Purswani | [@LegendaryTvish](https://github.com/LegendaryTvish) | AI question generation · Feedback engine · Exam mode · Config |
+
 ## Release Notes
 
 **Current release: v1.0 (Capstone submission)**
